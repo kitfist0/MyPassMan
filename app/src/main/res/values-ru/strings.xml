@@ -100,6 +100,7 @@
     <string name="export_error">Ошибка экспорта: %s</string>
     <string name="import_success">База данных успешно импортирована</string>
     <string name="import_error">Ошибка импорта: %s</string>
+    <string name="vault_error">Ошибка доступа к хранилищу: %s</string>
     <string name="import_error_wrong_password">Ошибка импорта: неверный пароль</string>
     <string name="invalid_password">Неверный пароль или повреждённый файл</string>
     <string name="read_file_error">Не удалось прочитать файл: %s</string>

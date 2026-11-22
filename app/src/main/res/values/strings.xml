@@ -100,6 +100,7 @@
     <string name="export_error">Export failed: %s</string>
     <string name="import_success">Database imported successfully</string>
     <string name="import_error">Import failed: %s</string>
+    <string name="vault_error">Could not access the vault: %s</string>
     <string name="import_error_wrong_password">Import failed: incorrect password</string>
     <string name="invalid_password">Invalid password or corrupted file</string>
     <string name="read_file_error">Failed to read file: %s</string>
