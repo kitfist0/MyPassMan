@@ -14,17 +14,21 @@ import my.passman.data.SaveTagResult
 import my.passman.data.Tag
 import my.passman.data.TagColor
 import my.passman.data.TagRepository
+import my.passman.ui.AppEventBus
+import my.passman.ui.reportVaultError
+import my.passman.ui.valuesOrReport
 import javax.inject.Inject
 
 @HiltViewModel
 class TagsViewModel @Inject constructor(
     private val tagRepository: TagRepository,
+    private val eventBus: AppEventBus,
 ) : ViewModel() {
     private val _dialogState = MutableStateFlow(TagsDialogState())
 
     val uiState: StateFlow<TagsScreenState> =
         combine(
-            tagRepository.getAllTags(),
+            tagRepository.getAllTags().valuesOrReport(eventBus, emptyList()),
             _dialogState,
         ) { tags, dialogState ->
             TagsScreenState(
@@ -80,11 +84,14 @@ class TagsViewModel @Inject constructor(
         }
     }
 
-    /** Closes the dialog once saved; a taken name keeps it open, where the error is shown. */
+    /** Closes the dialog once saved; a taken name or a failed save keeps it open. */
     private fun save(tag: Tag) {
         if (uiState.value.dialog.isNameTaken) return
         viewModelScope.launch {
-            if (tagRepository.saveTag(tag) == SaveTagResult.Saved) dismissDialog()
+            tagRepository
+                .saveTag(tag)
+                .onSuccess { if (it == SaveTagResult.Saved) dismissDialog() }
+                .onFailure { eventBus.reportVaultError(it) }
         }
     }
 
@@ -104,7 +111,7 @@ class TagsViewModel @Inject constructor(
 
     fun onDeleteDialogConfirmButtonClick(tag: Tag) {
         viewModelScope.launch {
-            tagRepository.deleteTag(tag)
+            tagRepository.deleteTag(tag).onFailure { eventBus.reportVaultError(it) }
         }
     }
 }

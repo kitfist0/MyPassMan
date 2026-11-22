@@ -9,6 +9,7 @@ import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -19,6 +20,7 @@ import my.passman.data.Record
 import my.passman.data.RecordRepository
 import my.passman.data.Tag
 import my.passman.data.TagRepository
+import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -46,14 +48,17 @@ class EditRecordViewModelTest {
         )
 
     private val recordRepository =
-        mockk<RecordRepository>(relaxUnitFun = true) {
-            coEvery { getRecordById(any()) } returns null
-            coEvery { getRecordById(existing.id) } returns existing
+        mockk<RecordRepository> {
+            coEvery { getRecordById(any()) } returns Result.success(null)
+            coEvery { getRecordById(existing.id) } returns Result.success(existing)
+            coEvery { saveRecord(any()) } returns Result.success(Unit)
+            coEvery { deleteRecord(any()) } returns Result.success(Unit)
         }
     private val tagRepository =
         mockk<TagRepository> {
-            every { getAllTags() } returns tags
+            every { getAllTags() } returns tags.map { Result.success(it) }
         }
+    private val eventBus = AppEventBus()
 
     @BeforeEach
     fun setUp() {
@@ -66,7 +71,7 @@ class EditRecordViewModelTest {
     }
 
     private fun TestScope.viewModel(recordId: Long?): EditRecordViewModel =
-        EditRecordViewModel(recordRepository, tagRepository, recordId).also { advanceUntilIdle() }
+        EditRecordViewModel(recordRepository, tagRepository, eventBus, recordId).also { advanceUntilIdle() }
 
     private fun EditRecordViewModel.exitRequested() = exitEvent.tryReceive().isSuccess
 
@@ -174,7 +179,7 @@ class EditRecordViewModelTest {
         fun save_insertsTrimmedRecordWithFreshTimestamps() =
             runTest {
                 val saved = slot<Record>()
-                coEvery { recordRepository.saveRecord(capture(saved)) } returns Unit
+                coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
                 val vm = viewModel(null)
                 vm.onNameChange("  Bank ")
                 vm.onLoginChange(" john ")
@@ -255,7 +260,7 @@ class EditRecordViewModelTest {
         @Test
         fun loading_showsSpinnerThenFillsFields() =
             runTest {
-                val vm = EditRecordViewModel(recordRepository, tagRepository, existing.id)
+                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id)
 
                 vm.uiState.test {
                     assertTrue(awaitItem().isLoading)
@@ -327,7 +332,7 @@ class EditRecordViewModelTest {
         fun save_keepsIdUuidAndCreationTime() =
             runTest {
                 val saved = slot<Record>()
-                coEvery { recordRepository.saveRecord(capture(saved)) } returns Unit
+                coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
                 val vm = viewModel(existing.id)
                 vm.onLoginChange("new@example.com")
 
@@ -382,7 +387,7 @@ class EditRecordViewModelTest {
         @Test
         fun onBackPressed_whileLoading_exits() =
             runTest {
-                val vm = EditRecordViewModel(recordRepository, tagRepository, existing.id)
+                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id)
                 assertTrue(vm.uiState.value.isLoading)
 
                 vm.onBackPressed()

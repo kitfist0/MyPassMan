@@ -7,6 +7,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -18,6 +19,7 @@ import my.passman.data.SaveTagResult
 import my.passman.data.Tag
 import my.passman.data.TagColor
 import my.passman.data.TagRepository
+import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -35,10 +37,12 @@ class TagsViewModelTest {
     private val tags = MutableStateFlow(listOf(work, home))
 
     private val tagRepository =
-        mockk<TagRepository>(relaxUnitFun = true) {
-            every { getAllTags() } returns tags
-            coEvery { saveTag(any()) } returns SaveTagResult.Saved
+        mockk<TagRepository> {
+            every { getAllTags() } returns tags.map { Result.success(it) }
+            coEvery { saveTag(any()) } returns Result.success(SaveTagResult.Saved)
+            coEvery { deleteTag(any()) } returns Result.success(Unit)
         }
+    private val eventBus = AppEventBus()
 
     @BeforeEach
     fun setUp() {
@@ -52,7 +56,7 @@ class TagsViewModelTest {
 
     /** Creates the view model and keeps [TagsViewModel.uiState] subscribed, as the screen does. */
     private fun TestScope.viewModel(): TagsViewModel {
-        val vm = TagsViewModel(tagRepository)
+        val vm = TagsViewModel(tagRepository, eventBus)
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
         return vm
@@ -170,7 +174,7 @@ class TagsViewModelTest {
         fun nameTakenBySave_keepsDialogOpen() =
             runTest {
                 // The tag list has not caught up with a tag that already got the name.
-                coEvery { tagRepository.saveTag(any()) } returns SaveTagResult.NameTaken
+                coEvery { tagRepository.saveTag(any()) } returns Result.success(SaveTagResult.NameTaken)
                 val vm = viewModel()
                 vm.showAddDialog()
                 vm.onTagNameChange("bank")

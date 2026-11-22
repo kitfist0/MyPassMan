@@ -5,10 +5,13 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class RecordRepositoryTest {
@@ -47,23 +50,42 @@ class RecordRepositoryTest {
     @Test
     fun reads_delegateToDao() =
         runTest {
-            val all = flowOf(emptyList<RecordWithTag>())
-            val found = flowOf(emptyList<RecordWithTag>())
-            val hasRecords = flowOf(true)
-            every { recordDao.getAllRecords() } returns all
-            every { recordDao.searchRecords("ba") } returns found
-            every { recordDao.hasRecords() } returns hasRecords
+            val all = listOf(RecordWithTag(record, null))
+            val found = emptyList<RecordWithTag>()
+            every { recordDao.getAllRecords() } returns flowOf(all)
+            every { recordDao.searchRecords("ba") } returns flowOf(found)
+            every { recordDao.hasRecords() } returns flowOf(true)
 
-            assertSame(all, repository.getAllRecords())
-            assertSame(found, repository.searchRecords("ba"))
-            assertSame(hasRecords, repository.hasRecords())
-            assertEquals(record, repository.getRecordById(record.id))
+            assertEquals(Result.success(all), repository.getAllRecords().first())
+            assertEquals(Result.success(found), repository.searchRecords("ba").first())
+            assertEquals(Result.success(true), repository.hasRecords().first())
+            assertEquals(Result.success(record), repository.getRecordById(record.id))
+        }
+
+    @Test
+    fun readFailure_comesBackAsResult() =
+        runTest {
+            every { recordDao.getAllRecords() } returns flow { throw DB_ERROR }
+            coEvery { recordDao.getRecordById(record.id) } throws DB_ERROR
+
+            assertSame(DB_ERROR, repository.getAllRecords().first().exceptionOrNull())
+            assertSame(DB_ERROR, repository.getRecordById(record.id).exceptionOrNull())
+        }
+
+    @Test
+    fun writeFailure_comesBackAsResult() =
+        runTest {
+            coEvery { recordDao.upsertRecord(any()) } throws DB_ERROR
+            coEvery { recordDao.deleteRecordByUuid(any()) } throws DB_ERROR
+
+            assertSame(DB_ERROR, repository.saveRecord(record).exceptionOrNull())
+            assertSame(DB_ERROR, repository.deleteRecord(record.uuid).exceptionOrNull())
         }
 
     @Test
     fun saveRecord_isTrackedAsChange() =
         runTest {
-            repository.saveRecord(record)
+            assertTrue(repository.saveRecord(record).isSuccess)
 
             coVerifyOrder {
                 changeTracker.recordChange(any<suspend () -> Any?>())
@@ -111,7 +133,7 @@ class RecordRepositoryTest {
     @Test
     fun deleteRecord_isTrackedAsChange() =
         runTest {
-            repository.deleteRecord(record.uuid)
+            assertTrue(repository.deleteRecord(record.uuid).isSuccess)
 
             coVerifyOrder {
                 changeTracker.recordChange(any<suspend () -> Any?>())
@@ -122,9 +144,13 @@ class RecordRepositoryTest {
     @Test
     fun deleteRecord_missing_changesNothing() =
         runTest {
-            repository.deleteRecord("missing")
+            assertTrue(repository.deleteRecord("missing").isSuccess)
 
             coVerify(exactly = 0) { recordDao.deleteRecordByUuid(any()) }
             coVerify(exactly = 0) { changeTracker.recordChange(any<suspend () -> Any?>()) }
         }
+
+    private companion object {
+        val DB_ERROR = IllegalStateException("disk full")
+    }
 }

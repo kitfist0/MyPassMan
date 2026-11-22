@@ -15,11 +15,15 @@ import kotlinx.coroutines.launch
 import my.passman.data.Record
 import my.passman.data.RecordRepository
 import my.passman.data.TagRepository
+import my.passman.ui.AppEventBus
+import my.passman.ui.reportVaultError
+import my.passman.ui.valuesOrReport
 
 @HiltViewModel(assistedFactory = EditRecordViewModel.Factory::class)
 class EditRecordViewModel @AssistedInject constructor(
     private val recordRepository: RecordRepository,
     private val tagRepository: TagRepository,
+    private val eventBus: AppEventBus,
     @Assisted val recordId: Long?,
 ) : ViewModel() {
     private val _uiState =
@@ -64,13 +68,19 @@ class EditRecordViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            tagRepository.getAllTags().collect { tags ->
+            tagRepository.getAllTags().valuesOrReport(eventBus, emptyList()).collect { tags ->
                 update { it.copy(allTags = tags) }
             }
         }
         if (recordId != null) {
             viewModelScope.launch {
-                val record = recordRepository.getRecordById(recordId)
+                // Without the record there is nothing to edit, and saving would add a duplicate.
+                val record =
+                    recordRepository.getRecordById(recordId).getOrElse {
+                        eventBus.reportVaultError(it)
+                        _exitEvent.send(Unit)
+                        return@launch
+                    }
                 if (record != null) {
                     originalName = record.name
                     originalLogin = record.login
@@ -164,13 +174,13 @@ class EditRecordViewModel @AssistedInject constructor(
                 comment = state.comment.trim(),
                 tagUuid = state.selectedTagUuid,
             )
-        viewModelScope.launch { recordRepository.saveRecord(record) }
+        viewModelScope.launch { recordRepository.saveRecord(record).onFailure { eventBus.reportVaultError(it) } }
         return state.recordId
     }
 
     fun delete() {
         val uuid = originalUuid ?: return
-        viewModelScope.launch { recordRepository.deleteRecord(uuid) }
+        viewModelScope.launch { recordRepository.deleteRecord(uuid).onFailure { eventBus.reportVaultError(it) } }
     }
 
     @AssistedFactory

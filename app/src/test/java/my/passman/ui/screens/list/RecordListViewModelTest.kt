@@ -23,6 +23,7 @@ import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
 import my.passman.data.Tag
 import my.passman.data.TagRepository
+import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -49,15 +50,15 @@ class RecordListViewModelTest {
 
     private val recordRepository =
         mockk<RecordRepository> {
-            every { getAllRecords() } returns records
+            every { getAllRecords() } returns records.map { Result.success(it) }
             every { searchRecords(any()) } answers {
                 val query = firstArg<String>()
-                records.map { list -> list.filter { query in it.record.name || query in it.record.login } }
+                records.map { list -> Result.success(list.filter { query in it.record.name || query in it.record.login }) }
             }
         }
     private val tagRepository =
         mockk<TagRepository> {
-            every { getAllTags() } returns tags
+            every { getAllTags() } returns tags.map { Result.success(it) }
         }
     private val settingsRepository =
         mockk<SettingsRepository>(relaxUnitFun = true) {
@@ -65,6 +66,7 @@ class RecordListViewModelTest {
             every { pinHash } returns this@RecordListViewModelTest.pinHash
             every { hasShownLongPressHint } returns this@RecordListViewModelTest.hasShownLongPressHint
         }
+    private val eventBus = AppEventBus()
 
     @BeforeEach
     fun setUp() {
@@ -78,7 +80,7 @@ class RecordListViewModelTest {
 
     /** Creates the view model and keeps [RecordListViewModel.uiState] subscribed, as the screen does. */
     private fun TestScope.viewModel(): RecordListViewModel {
-        val vm = RecordListViewModel(recordRepository, tagRepository, settingsRepository)
+        val vm = RecordListViewModel(recordRepository, tagRepository, settingsRepository, eventBus)
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
         return vm
@@ -90,7 +92,7 @@ class RecordListViewModelTest {
     fun isLoading_untilRecordsArrive() =
         runTest {
             val pending = MutableSharedFlow<List<RecordWithTag>>()
-            every { recordRepository.getAllRecords() } returns pending
+            every { recordRepository.getAllRecords() } returns pending.map { Result.success(it) }
             val vm = viewModel()
             assertTrue(vm.uiState.value.isLoading)
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -74,7 +75,7 @@ class SettingsViewModelTest {
             every { lastSyncedAt } returns this@SettingsViewModelTest.lastSyncedAt
             coEvery { setSyncProvider(any()) } answers { this@SettingsViewModelTest.syncProvider.value = firstArg() }
         }
-    private val recordRepository = mockk<RecordRepository> { every { hasRecords() } returns hasRecords }
+    private val recordRepository = mockk<RecordRepository> { every { hasRecords() } returns hasRecords.map { Result.success(it) } }
     private val backupManager = mockk<BackupManager>(relaxUnitFun = true)
     private val googleSyncManager = mockk<GoogleSyncManager>(relaxUnitFun = true)
     private val yandexSyncManager = mockk<YandexSyncManager>()

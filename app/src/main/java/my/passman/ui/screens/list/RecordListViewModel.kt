@@ -12,6 +12,8 @@ import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
 import my.passman.data.Tag
 import my.passman.data.TagRepository
+import my.passman.ui.AppEventBus
+import my.passman.ui.valuesOrReport
 import javax.inject.Inject
 
 @HiltViewModel
@@ -19,6 +21,7 @@ class RecordListViewModel @Inject constructor(
     private val recordRepository: RecordRepository,
     tagRepository: TagRepository,
     private val settingsRepository: SettingsRepository,
+    private val eventBus: AppEventBus,
 ) : ViewModel() {
     private val _searchQuery = MutableStateFlow("")
     private val _isSearchActive = MutableStateFlow(false)
@@ -31,6 +34,7 @@ class RecordListViewModel @Inject constructor(
     private val allTags: StateFlow<List<Tag>> =
         tagRepository
             .getAllTags()
+            .valuesOrReport(eventBus, emptyList())
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // null means the initial load from the database hasn't completed yet.
@@ -49,7 +53,7 @@ class RecordListViewModel @Inject constructor(
                 } else {
                     recordRepository.searchRecords(query)
                 }
-            flow.map { list ->
+            flow.valuesOrReport(eventBus, emptyList()).map { list ->
                 val filtered = if (tagUuid != null) list.filter { it.tag?.uuid == tagUuid } else list
                 when (sort) {
                     SortOrder.BY_NAME -> filtered.sortedBy { it.record.name.lowercase() }

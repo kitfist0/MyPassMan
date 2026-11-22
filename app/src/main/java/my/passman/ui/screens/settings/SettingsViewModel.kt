@@ -95,7 +95,8 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.pinHash,
             settingsRepository.fingerprintEnabled,
             settingsRepository.hasShownPinHint,
-            recordRepository.hasRecords(),
+            // Only decides whether to suggest a PIN; the record list reports database errors.
+            recordRepository.hasRecords().map { it.getOrDefault(false) },
         ) { pinHash, fingerprintEnabled, hasShownPinHint, hasRecords ->
             PinSettings(pinHash != null, fingerprintEnabled, hasShownPinHint, hasRecords)
         }

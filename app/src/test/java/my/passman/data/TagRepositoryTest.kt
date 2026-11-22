@@ -5,10 +5,13 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class TagRepositoryTest {
@@ -27,17 +30,30 @@ class TagRepositoryTest {
     private val repository = TagRepository(tagDao, changeTracker)
 
     @Test
-    fun getAllTags_delegatesToDao() {
-        val tags = flowOf(listOf(tag))
-        every { tagDao.getAllTags() } returns tags
+    fun getAllTags_delegatesToDao() =
+        runTest {
+            every { tagDao.getAllTags() } returns flowOf(listOf(tag))
 
-        assertSame(tags, repository.getAllTags())
-    }
+            assertEquals(Result.success(listOf(tag)), repository.getAllTags().first())
+        }
+
+    @Test
+    fun failures_comeBackAsResult() =
+        runTest {
+            val error = IllegalStateException("disk full")
+            every { tagDao.getAllTags() } returns flow { throw error }
+            coEvery { tagDao.upsertTag(any()) } throws error
+            coEvery { tagDao.deleteTag(any()) } throws error
+
+            assertSame(error, repository.getAllTags().first().exceptionOrNull())
+            assertSame(error, repository.saveTag(tag).exceptionOrNull())
+            assertSame(error, repository.deleteTag(tag).exceptionOrNull())
+        }
 
     @Test
     fun saveTag_isTrackedAsChange() =
         runTest {
-            assertEquals(SaveTagResult.Saved, repository.saveTag(tag))
+            assertEquals(Result.success(SaveTagResult.Saved), repository.saveTag(tag))
 
             coVerifyOrder {
                 changeTracker.recordChange(any<suspend () -> Any?>())
@@ -48,7 +64,7 @@ class TagRepositoryTest {
     @Test
     fun saveTag_keepingItsOwnName_saves() =
         runTest {
-            assertEquals(SaveTagResult.Saved, repository.saveTag(tag.copy(color = TagColor.RED)))
+            assertEquals(Result.success(SaveTagResult.Saved), repository.saveTag(tag.copy(color = TagColor.RED)))
 
             coVerify(exactly = 1) { tagDao.upsertTag(tag.copy(color = TagColor.RED)) }
         }
@@ -56,7 +72,7 @@ class TagRepositoryTest {
     @Test
     fun saveTag_changingOnlyTheCaseOfItsOwnName_saves() =
         runTest {
-            assertEquals(SaveTagResult.Saved, repository.saveTag(tag.copy(name = "Work")))
+            assertEquals(Result.success(SaveTagResult.Saved), repository.saveTag(tag.copy(name = "Work")))
 
             coVerify(exactly = 1) { tagDao.upsertTag(tag.copy(name = "Work")) }
         }
@@ -64,8 +80,8 @@ class TagRepositoryTest {
     @Test
     fun saveTag_withNameOfAnotherTag_isRejectedWithoutWriting() =
         runTest {
-            assertEquals(SaveTagResult.NameTaken, repository.saveTag(Tag(uuid = "tag-new", name = "work")))
-            assertEquals(SaveTagResult.NameTaken, repository.saveTag(Tag(id = 4, uuid = "tag-4", name = "work")))
+            assertEquals(Result.success(SaveTagResult.NameTaken), repository.saveTag(Tag(uuid = "tag-new", name = "work")))
+            assertEquals(Result.success(SaveTagResult.NameTaken), repository.saveTag(Tag(id = 4, uuid = "tag-4", name = "work")))
 
             coVerify(exactly = 0) { tagDao.upsertTag(any()) }
             coVerify(exactly = 0) { changeTracker.recordChange(any<suspend () -> Any?>()) }
@@ -76,8 +92,8 @@ class TagRepositoryTest {
         runTest {
             coEvery { tagDao.getTagsList() } returns listOf(tag, Tag(id = 5, uuid = "tag-5", name = "Работа"))
 
-            assertEquals(SaveTagResult.NameTaken, repository.saveTag(Tag(uuid = "tag-new", name = "WORK")))
-            assertEquals(SaveTagResult.NameTaken, repository.saveTag(Tag(uuid = "tag-new", name = "работа")))
+            assertEquals(Result.success(SaveTagResult.NameTaken), repository.saveTag(Tag(uuid = "tag-new", name = "WORK")))
+            assertEquals(Result.success(SaveTagResult.NameTaken), repository.saveTag(Tag(uuid = "tag-new", name = "работа")))
 
             coVerify(exactly = 0) { tagDao.upsertTag(any()) }
         }
@@ -85,7 +101,7 @@ class TagRepositoryTest {
     @Test
     fun deleteTag_isTrackedAsChange() =
         runTest {
-            repository.deleteTag(tag)
+            assertTrue(repository.deleteTag(tag).isSuccess)
 
             coVerifyOrder {
                 changeTracker.recordChange(any<suspend () -> Any?>())
