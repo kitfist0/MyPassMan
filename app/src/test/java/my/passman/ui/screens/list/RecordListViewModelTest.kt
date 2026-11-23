@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -23,6 +24,7 @@ import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
 import my.passman.data.Tag
 import my.passman.data.TagRepository
+import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -101,6 +103,18 @@ class RecordListViewModelTest {
 
             assertFalse(vm.uiState.value.isLoading)
             assertEquals(listOf(bank), vm.uiState.value.records)
+        }
+
+    @Test
+    fun recordsFailingToLoad_showAnEmptyListAndAToast() =
+        runTest {
+            every { recordRepository.getAllRecords() } returns flowOf(Result.failure(IllegalStateException("disk full")))
+
+            val vm = viewModel()
+
+            assertFalse(vm.uiState.value.isLoading)
+            assertEquals(emptyList<RecordWithTag>(), vm.uiState.value.records)
+            assertEquals(1, generateSequence { eventBus.events.tryReceive().getOrNull() }.count { it is AppEvent.ShowToast })
         }
 
     @Test

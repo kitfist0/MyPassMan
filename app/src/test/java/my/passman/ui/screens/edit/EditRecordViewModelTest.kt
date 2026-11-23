@@ -20,6 +20,7 @@ import my.passman.data.Record
 import my.passman.data.RecordRepository
 import my.passman.data.Tag
 import my.passman.data.TagRepository
+import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -74,6 +75,33 @@ class EditRecordViewModelTest {
         EditRecordViewModel(recordRepository, tagRepository, eventBus, recordId).also { advanceUntilIdle() }
 
     private fun EditRecordViewModel.exitRequested() = exitEvent.tryReceive().isSuccess
+
+    private fun toastCount() = generateSequence { eventBus.events.tryReceive().getOrNull() }.count { it is AppEvent.ShowToast }
+
+    @Test
+    fun recordFailingToLoad_exitsWithAToast() =
+        runTest {
+            coEvery { recordRepository.getRecordById(existing.id) } returns Result.failure(IllegalStateException("disk full"))
+
+            val vm = viewModel(existing.id)
+
+            assertTrue(vm.exitRequested())
+            assertEquals(1, toastCount())
+        }
+
+    @Test
+    fun failedSaveOrDelete_showsAToast() =
+        runTest {
+            coEvery { recordRepository.saveRecord(any()) } returns Result.failure(IllegalStateException("disk full"))
+            coEvery { recordRepository.deleteRecord(any()) } returns Result.failure(IllegalStateException("disk full"))
+            val vm = viewModel(existing.id)
+
+            vm.save()
+            vm.delete()
+            advanceUntilIdle()
+
+            assertEquals(2, toastCount())
+        }
 
     @Test
     fun allTags_followRepository() =

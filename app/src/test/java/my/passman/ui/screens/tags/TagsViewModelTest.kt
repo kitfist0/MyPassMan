@@ -7,6 +7,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -19,6 +20,7 @@ import my.passman.data.SaveTagResult
 import my.passman.data.Tag
 import my.passman.data.TagColor
 import my.passman.data.TagRepository
+import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -63,6 +65,47 @@ class TagsViewModelTest {
     }
 
     private val TagsViewModel.dialog get() = uiState.value.dialog
+
+    private fun toastCount() = generateSequence { eventBus.events.tryReceive().getOrNull() }.count { it is AppEvent.ShowToast }
+
+    @Test
+    fun tagsFailingToLoad_showsNoTagsAndAToast() =
+        runTest {
+            every { tagRepository.getAllTags() } returns flow { emit(Result.failure(IllegalStateException("disk full"))) }
+
+            val vm = viewModel()
+
+            assertEquals(emptyList<Tag>(), vm.uiState.value.tags)
+            assertEquals(1, toastCount())
+        }
+
+    @Test
+    fun failedSave_keepsTheDialogOpenAndShowsAToast() =
+        runTest {
+            coEvery { tagRepository.saveTag(any()) } returns Result.failure(IllegalStateException("disk full"))
+            val vm = viewModel()
+            vm.showAddDialog()
+            vm.onTagNameChange("bank")
+            advanceUntilIdle()
+
+            vm.onAddDialogConfirmButtonClick()
+            advanceUntilIdle()
+
+            assertEquals(TagsDialog.Add, vm.dialog.activeDialog)
+            assertEquals(1, toastCount())
+        }
+
+    @Test
+    fun failedDelete_showsAToast() =
+        runTest {
+            coEvery { tagRepository.deleteTag(any()) } returns Result.failure(IllegalStateException("disk full"))
+            val vm = viewModel()
+
+            vm.onDeleteDialogConfirmButtonClick(home)
+            advanceUntilIdle()
+
+            assertEquals(1, toastCount())
+        }
 
     @Test
     fun tags_followRepository() =
