@@ -2,7 +2,7 @@
     <string name="app_name">MyPassMan</string>
     <string name="about_title">About MyPassMan</string>
     <string name="about_version">Version: %1$s</string>
-    <string name="about_description">A simple and secure password manager for Android.</string>
+    <string name="about_copyright">Copyright</string>
     <string name="close">Close</string>
     <string name="settings_title">Settings</string>
     <string name="settings_sorting">Sorting</string>

@@ -2,7 +2,7 @@
     <string name="app_name">MyPassMan</string>
     <string name="about_title">О приложении MyPassMan</string>
     <string name="about_version">Версия: %1$s</string>
-    <string name="about_description">Простой и безопасный менеджер паролей для Android.</string>
+    <string name="about_copyright">Авторские права</string>
     <string name="close">Закрыть</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_sorting">Сортировка</string>

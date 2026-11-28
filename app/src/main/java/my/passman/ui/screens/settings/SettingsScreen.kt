@@ -6,6 +6,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -53,6 +56,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val PRIVACY_POLICY_URL = "https://github.com/kitfist0/MyPassMan/blob/main/PRIVACY_POLICY.md"
+private const val LICENSE_URL = "https://github.com/kitfist0/MyPassMan/blob/main/LICENSE"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -229,15 +233,41 @@ fun SettingsScreen(
                 }
             }
         val versionName = packageInfo?.versionName ?: "Unknown"
+        val uriHandler = LocalUriHandler.current
 
         AlertDialog(
             onDismissRequest = { viewModel.dismissAboutDialog() },
-            title = { Text(stringResource(R.string.about_title)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.about_version, versionName))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(stringResource(R.string.about_description))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.mipmap.ic_midnight),
+                            contentDescription = null,
+                            modifier = Modifier.size(48.dp),
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.app_name) + " v" + versionName,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = "MidnightDev, 2026",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    AboutDialogAction(
+                        icon = Icons.Outlined.Policy,
+                        label = stringResource(R.string.settings_privacy_policy),
+                        onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) },
+                    )
+                    AboutDialogAction(
+                        icon = Icons.Outlined.Copyright,
+                        label = stringResource(R.string.about_copyright),
+                        onClick = { uriHandler.openUri(LICENSE_URL) },
+                    )
                 }
             },
             confirmButton = {
@@ -774,6 +804,30 @@ private fun RequirementItem(
             style = MaterialTheme.typography.bodySmall,
             color = if (isMet) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun AboutDialogAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 12.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
