@@ -688,8 +688,6 @@ private fun BackupSettingsCard(
     viewModel: SettingsViewModel,
     state: SettingsScreenState,
 ) {
-    val uriHandler = LocalUriHandler.current
-
     Card(
         modifier = modifier,
         colors =
@@ -747,11 +745,6 @@ private fun BackupSettingsCard(
                 modifier = Modifier.clickable { viewModel.onImportClick() },
             )
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.Policy) },
-                modifier = Modifier.clickable { uriHandler.openUri(PRIVACY_POLICY_URL) },
-            )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_about)) },
                 leadingContent = { SettingsIcon(Icons.Outlined.Info) },
