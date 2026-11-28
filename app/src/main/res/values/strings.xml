@@ -9,6 +9,7 @@
     <string name="settings_theme">App Theme</string>
     <string name="settings_dynamic_color">Dynamic Colors</string>
     <string name="settings_about">About App</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_pin">PIN Protection</string>
     <string name="settings_fingerprint">Fingerprint Unlock</string>
     <string name="sort_alphabetical">Alphabetical (A-Z)</string>

@@ -9,6 +9,7 @@
     <string name="settings_theme">Тема приложения</string>
     <string name="settings_dynamic_color">Динамические цвета</string>
     <string name="settings_about">О приложении</string>
+    <string name="settings_privacy_policy">Политика конфиденциальности</string>
     <string name="settings_pin">Защита PIN-кодом</string>
     <string name="settings_fingerprint">Разблокировка по отпечатку</string>
     <string name="sort_alphabetical">По алфавиту (А-Я)</string>

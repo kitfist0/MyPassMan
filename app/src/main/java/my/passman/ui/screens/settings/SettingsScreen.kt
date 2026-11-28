@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -49,6 +51,8 @@ import my.passman.util.PasswordValidator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private const val PRIVACY_POLICY_URL = "https://github.com/kitfist0/MyPassMan/blob/main/PRIVACY_POLICY.md"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -654,6 +658,8 @@ private fun BackupSettingsCard(
     viewModel: SettingsViewModel,
     state: SettingsScreenState,
 ) {
+    val uriHandler = LocalUriHandler.current
+
     Card(
         modifier = modifier,
         colors =
@@ -711,6 +717,11 @@ private fun BackupSettingsCard(
                 modifier = Modifier.clickable { viewModel.onImportClick() },
             )
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
+                leadingContent = { SettingsIcon(Icons.Outlined.Policy) },
+                modifier = Modifier.clickable { uriHandler.openUri(PRIVACY_POLICY_URL) },
+            )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_about)) },
                 leadingContent = { SettingsIcon(Icons.Outlined.Info) },
