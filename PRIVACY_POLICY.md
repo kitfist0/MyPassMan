@@ -2,8 +2,6 @@
 
 **MyPassMan** (`my.passman`)
 
-Effective date: October 27, 2026
-
 MyPassMan is an open-source, local-first password manager for Android. This policy explains what
 data the app handles, where that data is stored, and when it leaves your device.
 
