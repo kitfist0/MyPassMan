@@ -161,6 +161,18 @@ class RecordListViewModelTest {
             }
 
         @Test
+        fun byTag_sortsTagsAndNamesWithUntaggedLast() =
+            runTest {
+                val beta = item(id = 4, name = "Beta", login = "", created = 400, modified = 400, tag = home)
+                val apple = item(id = 5, name = "apple", login = "", created = 500, modified = 500, tag = home)
+                val able = item(id = 6, name = "able", login = "", created = 600, modified = 600, tag = null)
+                records.value = listOf(mail, alpha, beta, bank, apple, able)
+                sortOrder.value = SortOrder.BY_TAG
+
+                assertEquals(listOf("apple", "bank", "Beta", "Alpha", "able", "Mail"), viewModel().names())
+            }
+
+        @Test
         fun byCreated_newestFirst() =
             runTest {
                 sortOrder.value = SortOrder.BY_CREATED

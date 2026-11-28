@@ -57,6 +57,11 @@ class RecordListViewModel @Inject constructor(
                 val filtered = if (tagUuid != null) list.filter { it.tag?.uuid == tagUuid } else list
                 when (sort) {
                     SortOrder.BY_NAME -> filtered.sortedBy { it.record.name.lowercase() }
+                    SortOrder.BY_TAG ->
+                        filtered.sortedWith(
+                            compareBy<RecordWithTag, String?>(nullsLast()) { it.tag?.name?.lowercase() }
+                                .thenBy { it.record.name.lowercase() },
+                        )
                     SortOrder.BY_CREATED -> filtered.sortedByDescending { it.record.created }
                     SortOrder.BY_MODIFIED -> filtered.sortedByDescending { it.record.modified }
                 }

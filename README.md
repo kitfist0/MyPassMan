@@ -16,7 +16,7 @@
 
 * **Password & Credential Management**:
     * Store titles, logins, passwords, notes, and tags.
-    * Search and sorting (alphabetically, by creation or modification date).
+    * Search and sorting (alphabetically, by tag, by creation or modification date).
     * Secure clipboard copy functionality.
 
 * **Tag Categorization**:

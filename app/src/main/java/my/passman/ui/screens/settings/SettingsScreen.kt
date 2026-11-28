@@ -115,6 +115,7 @@ fun SettingsScreen(
     val sortOrderLabel =
         when (state.sortOrder) {
             SortOrder.BY_NAME -> stringResource(R.string.sort_alphabetical)
+            SortOrder.BY_TAG -> stringResource(R.string.sort_tag)
             SortOrder.BY_CREATED -> stringResource(R.string.sort_creation_time)
             SortOrder.BY_MODIFIED -> stringResource(R.string.sort_modified_time)
         }
@@ -177,6 +178,14 @@ fun SettingsScreen(
                         selected = state.sortOrder == SortOrder.BY_NAME,
                         onClick = {
                             viewModel.onSortOrderChange(SortOrder.BY_NAME)
+                            viewModel.dismissSortDialog()
+                        },
+                    )
+                    SortOptionRow(
+                        label = stringResource(R.string.sort_tag),
+                        selected = state.sortOrder == SortOrder.BY_TAG,
+                        onClick = {
+                            viewModel.onSortOrderChange(SortOrder.BY_TAG)
                             viewModel.dismissSortDialog()
                         },
                     )
