@@ -136,91 +136,89 @@ fun SettingsScreen(
         }
 
     if (state.showThemeDialog) {
-        AlertDialog(
+        SettingsDialog(
+            title = stringResource(R.string.select_theme),
             onDismissRequest = { viewModel.dismissThemeDialog() },
-            title = { Text(stringResource(R.string.select_theme)) },
-            text = {
-                Column {
-                    ThemeOptionRow(
-                        label = stringResource(R.string.theme_light),
-                        selected = state.theme == AppTheme.LIGHT,
-                        onClick = {
-                            viewModel.onThemeChange(AppTheme.LIGHT)
-                            viewModel.dismissThemeDialog()
-                        },
-                    )
-                    ThemeOptionRow(
-                        label = stringResource(R.string.theme_dark),
-                        selected = state.theme == AppTheme.DARK,
-                        onClick = {
-                            viewModel.onThemeChange(AppTheme.DARK)
-                            viewModel.dismissThemeDialog()
-                        },
-                    )
-                    ThemeOptionRow(
-                        label = stringResource(R.string.theme_system),
-                        selected = state.theme == AppTheme.SYSTEM,
-                        onClick = {
-                            viewModel.onThemeChange(AppTheme.SYSTEM)
-                            viewModel.dismissThemeDialog()
-                        },
-                    )
-                }
-            },
-            confirmButton = {
+            actions = {
                 TextButton(onClick = { viewModel.dismissThemeDialog() }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
-        )
+        ) {
+            Column {
+                SettingsOptionRow(
+                    label = stringResource(R.string.theme_light),
+                    selected = state.theme == AppTheme.LIGHT,
+                    onClick = {
+                        viewModel.onThemeChange(AppTheme.LIGHT)
+                        viewModel.dismissThemeDialog()
+                    },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.theme_dark),
+                    selected = state.theme == AppTheme.DARK,
+                    onClick = {
+                        viewModel.onThemeChange(AppTheme.DARK)
+                        viewModel.dismissThemeDialog()
+                    },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.theme_system),
+                    selected = state.theme == AppTheme.SYSTEM,
+                    onClick = {
+                        viewModel.onThemeChange(AppTheme.SYSTEM)
+                        viewModel.dismissThemeDialog()
+                    },
+                )
+            }
+        }
     }
 
     if (state.showSortDialog) {
-        AlertDialog(
+        SettingsDialog(
+            title = stringResource(R.string.select_sort),
             onDismissRequest = { viewModel.dismissSortDialog() },
-            title = { Text(stringResource(R.string.select_sort)) },
-            text = {
-                Column {
-                    SortOptionRow(
-                        label = stringResource(R.string.sort_alphabetical),
-                        selected = state.sortOrder == SortOrder.BY_NAME,
-                        onClick = {
-                            viewModel.onSortOrderChange(SortOrder.BY_NAME)
-                            viewModel.dismissSortDialog()
-                        },
-                    )
-                    SortOptionRow(
-                        label = stringResource(R.string.sort_tag),
-                        selected = state.sortOrder == SortOrder.BY_TAG,
-                        onClick = {
-                            viewModel.onSortOrderChange(SortOrder.BY_TAG)
-                            viewModel.dismissSortDialog()
-                        },
-                    )
-                    SortOptionRow(
-                        label = stringResource(R.string.sort_creation_time),
-                        selected = state.sortOrder == SortOrder.BY_CREATED,
-                        onClick = {
-                            viewModel.onSortOrderChange(SortOrder.BY_CREATED)
-                            viewModel.dismissSortDialog()
-                        },
-                    )
-                    SortOptionRow(
-                        label = stringResource(R.string.sort_modified_time),
-                        selected = state.sortOrder == SortOrder.BY_MODIFIED,
-                        onClick = {
-                            viewModel.onSortOrderChange(SortOrder.BY_MODIFIED)
-                            viewModel.dismissSortDialog()
-                        },
-                    )
-                }
-            },
-            confirmButton = {
+            actions = {
                 TextButton(onClick = { viewModel.dismissSortDialog() }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
-        )
+        ) {
+            Column {
+                SettingsOptionRow(
+                    label = stringResource(R.string.sort_alphabetical),
+                    selected = state.sortOrder == SortOrder.BY_NAME,
+                    onClick = {
+                        viewModel.onSortOrderChange(SortOrder.BY_NAME)
+                        viewModel.dismissSortDialog()
+                    },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.sort_tag),
+                    selected = state.sortOrder == SortOrder.BY_TAG,
+                    onClick = {
+                        viewModel.onSortOrderChange(SortOrder.BY_TAG)
+                        viewModel.dismissSortDialog()
+                    },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.sort_creation_time),
+                    selected = state.sortOrder == SortOrder.BY_CREATED,
+                    onClick = {
+                        viewModel.onSortOrderChange(SortOrder.BY_CREATED)
+                        viewModel.dismissSortDialog()
+                    },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.sort_modified_time),
+                    selected = state.sortOrder == SortOrder.BY_MODIFIED,
+                    onClick = {
+                        viewModel.onSortOrderChange(SortOrder.BY_MODIFIED)
+                        viewModel.dismissSortDialog()
+                    },
+                )
+            }
+        }
     }
 
     if (state.showAboutDialog) {
@@ -235,11 +233,13 @@ fun SettingsScreen(
         val versionName = packageInfo?.versionName ?: "Unknown"
         val uriHandler = LocalUriHandler.current
 
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissAboutDialog() },
-            text = {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+        BasicAlertDialog(onDismissRequest = { viewModel.dismissAboutDialog() }) {
+            SettingsDialogSurface {
+                Column(modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    ) {
                         Image(
                             painter = painterResource(R.mipmap.ic_midnight),
                             contentDescription = null,
@@ -268,22 +268,25 @@ fun SettingsScreen(
                         label = stringResource(R.string.about_copyright),
                         onClick = { uriHandler.openUri(LICENSE_URL) },
                     )
+                    TextButton(
+                        onClick = { viewModel.dismissAboutDialog() },
+                        modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp),
+                    ) {
+                        Text(stringResource(R.string.close))
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.dismissAboutDialog() }) {
-                    Text(stringResource(R.string.close))
-                }
-            },
-        )
+            }
+        }
     }
 
     if (state.showDisablePinDialog) {
-        AlertDialog(
+        SettingsDialog(
+            title = stringResource(R.string.disable_pin_title),
             onDismissRequest = { viewModel.dismissDisablePinDialog() },
-            title = { Text(stringResource(R.string.disable_pin_title)) },
-            text = { Text(stringResource(R.string.disable_pin_text)) },
-            confirmButton = {
+            actions = {
+                TextButton(onClick = { viewModel.dismissDisablePinDialog() }) {
+                    Text(stringResource(R.string.cancel))
+                }
                 TextButton(
                     onClick = { viewModel.confirmDisablePin() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -291,12 +294,12 @@ fun SettingsScreen(
                     Text(stringResource(R.string.disable))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissDisablePinDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+        ) {
+            Text(
+                text = stringResource(R.string.disable_pin_text),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
     }
 
     if (state.showSyncPassphraseDialog) {
@@ -304,39 +307,13 @@ fun SettingsScreen(
         var passphraseVisible by remember { mutableStateOf(false) }
         val missingRequirements = remember(passphrase) { PasswordValidator.validate(passphrase) }
 
-        AlertDialog(
+        SettingsDialog(
+            title = stringResource(R.string.sync_passphrase_title),
             onDismissRequest = { viewModel.dismissSyncPassphraseDialog() },
-            title = { Text(stringResource(R.string.sync_passphrase_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.sync_passphrase_message))
-                    Spacer(modifier = Modifier.height(16.dp))
-                    PasswordRequirementsList(missingRequirements)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = passphrase,
-                        onValueChange = { passphrase = it },
-                        label = { Text(stringResource(R.string.label_secret)) },
-                        visualTransformation = if (passphraseVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            val image = if (passphraseVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
-                            val description =
-                                if (passphraseVisible) {
-                                    stringResource(R.string.hide_secret)
-                                } else {
-                                    stringResource(R.string.show_secret)
-                                }
-                            IconButton(onClick = { passphraseVisible = !passphraseVisible }) {
-                                Icon(imageVector = image, contentDescription = description)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        isError = passphrase.isNotEmpty() && missingRequirements.isNotEmpty(),
-                    )
+            actions = {
+                TextButton(onClick = { viewModel.dismissSyncPassphraseDialog() }) {
+                    Text(stringResource(R.string.cancel))
                 }
-            },
-            confirmButton = {
                 TextButton(
                     enabled = missingRequirements.isEmpty(),
                     onClick = { viewModel.enableSync(passphrase) },
@@ -344,43 +321,65 @@ fun SettingsScreen(
                     Text(stringResource(R.string.enable))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissSyncPassphraseDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                Text(stringResource(R.string.sync_passphrase_message))
+                Spacer(modifier = Modifier.height(16.dp))
+                PasswordRequirementsList(missingRequirements)
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it },
+                    label = { Text(stringResource(R.string.label_secret)) },
+                    visualTransformation = if (passphraseVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        val image = if (passphraseVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
+                        val description =
+                            if (passphraseVisible) {
+                                stringResource(R.string.hide_secret)
+                            } else {
+                                stringResource(R.string.show_secret)
+                            }
+                        IconButton(onClick = { passphraseVisible = !passphraseVisible }) {
+                            Icon(imageVector = image, contentDescription = description)
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    isError = passphrase.isNotEmpty() && missingRequirements.isNotEmpty(),
+                )
+            }
+        }
     }
 
     if (state.showSyncProviderDialog) {
-        AlertDialog(
+        SettingsDialog(
+            title = stringResource(R.string.select_sync_provider),
             onDismissRequest = { viewModel.dismissSyncProviderDialog() },
-            title = { Text(stringResource(R.string.select_sync_provider)) },
-            text = {
-                Column {
-                    SyncProviderOptionRow(
-                        label = stringResource(R.string.sync_provider_none),
-                        selected = state.syncProvider == SyncProvider.NONE,
-                        onClick = { viewModel.onSyncProviderSelected(SyncProvider.NONE) },
-                    )
-                    SyncProviderOptionRow(
-                        label = stringResource(R.string.sync_provider_google_drive),
-                        selected = state.syncProvider == SyncProvider.GOOGLE_DRIVE,
-                        onClick = { viewModel.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE) },
-                    )
-                    SyncProviderOptionRow(
-                        label = stringResource(R.string.sync_provider_yandex_disk),
-                        selected = state.syncProvider == SyncProvider.YANDEX_DISK,
-                        onClick = { viewModel.onSyncProviderSelected(SyncProvider.YANDEX_DISK) },
-                    )
-                }
-            },
-            confirmButton = {
+            actions = {
                 TextButton(onClick = { viewModel.dismissSyncProviderDialog() }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
-        )
+        ) {
+            Column {
+                SettingsOptionRow(
+                    label = stringResource(R.string.sync_provider_none),
+                    selected = state.syncProvider == SyncProvider.NONE,
+                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.NONE) },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.sync_provider_google_drive),
+                    selected = state.syncProvider == SyncProvider.GOOGLE_DRIVE,
+                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE) },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.sync_provider_yandex_disk),
+                    selected = state.syncProvider == SyncProvider.YANDEX_DISK,
+                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.YANDEX_DISK) },
+                )
+            }
+        }
     }
 
     if (state.showYandexLoginDialog) {
@@ -399,44 +398,13 @@ fun SettingsScreen(
         val isExport = state.backupMode == BackupMode.EXPORT
         val canConfirm = if (isExport) missingRequirements.isEmpty() else password.isNotBlank()
 
-        AlertDialog(
+        SettingsDialog(
+            title = stringResource(R.string.backup_password_title),
             onDismissRequest = { viewModel.dismissBackupPasswordDialog() },
-            title = { Text(stringResource(R.string.backup_password_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.backup_password_message))
-                    if (isExport) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        PasswordRequirementsList(missingRequirements)
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.label_secret)) },
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            val image = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
-                            val description =
-                                if (passwordVisible) {
-                                    stringResource(
-                                        R.string.hide_secret,
-                                    )
-                                } else {
-                                    stringResource(R.string.show_secret)
-                                }
-
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(imageVector = image, contentDescription = description)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        isError = isExport && password.isNotEmpty() && missingRequirements.isNotEmpty(),
-                    )
+            actions = {
+                TextButton(onClick = { viewModel.dismissBackupPasswordDialog() }) {
+                    Text(stringResource(R.string.cancel))
                 }
-            },
-            confirmButton = {
                 TextButton(
                     enabled = canConfirm,
                     onClick = { viewModel.onBackupPasswordEntered(password) },
@@ -444,20 +412,50 @@ fun SettingsScreen(
                     Text(stringResource(R.string.yes))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissBackupPasswordDialog() }) {
-                    Text(stringResource(R.string.cancel))
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                Text(stringResource(R.string.backup_password_message))
+                if (isExport) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    PasswordRequirementsList(missingRequirements)
                 }
-            },
-        )
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.label_secret)) },
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        val image = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
+                        val description =
+                            if (passwordVisible) {
+                                stringResource(
+                                    R.string.hide_secret,
+                                )
+                            } else {
+                                stringResource(R.string.show_secret)
+                            }
+
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(imageVector = image, contentDescription = description)
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    isError = isExport && password.isNotEmpty() && missingRequirements.isNotEmpty(),
+                )
+            }
+        }
     }
 
     if (state.showResetBackupDialog) {
-        AlertDialog(
+        SettingsDialog(
+            title = stringResource(R.string.reset_backup_title),
             onDismissRequest = { viewModel.dismissResetBackupDialog() },
-            title = { Text(stringResource(R.string.reset_backup_title)) },
-            text = { Text(stringResource(R.string.reset_backup_text)) },
-            confirmButton = {
+            actions = {
+                TextButton(onClick = { viewModel.dismissResetBackupDialog() }) {
+                    Text(stringResource(R.string.cancel))
+                }
                 TextButton(
                     onClick = { viewModel.confirmResetBackup() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -465,12 +463,12 @@ fun SettingsScreen(
                     Text(stringResource(R.string.reset_backup_confirm))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissResetBackupDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+        ) {
+            Text(
+                text = stringResource(R.string.reset_backup_text),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
     }
 
     Scaffold(
@@ -801,6 +799,51 @@ private fun RequirementItem(
 }
 
 @Composable
+private fun SettingsDialogSurface(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.width(280.dp).heightIn(max = 560.dp),
+        shape = AlertDialogDefaults.shape,
+        color = AlertDialogDefaults.containerColor,
+        tonalElevation = AlertDialogDefaults.TonalElevation,
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    actions: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    BasicAlertDialog(onDismissRequest = onDismissRequest) {
+        SettingsDialogSurface {
+            Column(modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) { content() }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                ) {
+                    actions()
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AboutDialogAction(
     icon: ImageVector,
     label: String,
@@ -812,7 +855,7 @@ private fun AboutDialogAction(
             Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(vertical = 12.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
     ) {
         Icon(
             imageVector = icon,
@@ -825,7 +868,7 @@ private fun AboutDialogAction(
 }
 
 @Composable
-private fun ThemeOptionRow(
+private fun SettingsOptionRow(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -836,45 +879,7 @@ private fun ThemeOptionRow(
             Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(text = label, modifier = Modifier.padding(start = 8.dp))
-    }
-}
-
-@Composable
-private fun SortOptionRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(text = label, modifier = Modifier.padding(start = 8.dp))
-    }
-}
-
-@Composable
-private fun SyncProviderOptionRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         RadioButton(selected = selected, onClick = onClick)
         Text(text = label, modifier = Modifier.padding(start = 8.dp))
