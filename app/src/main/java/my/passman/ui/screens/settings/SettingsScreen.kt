@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -57,6 +58,7 @@ import java.util.Locale
 
 private const val PRIVACY_POLICY_URL = "https://github.com/kitfist0/MyPassMan/blob/main/PRIVACY_POLICY.md"
 private const val LICENSE_URL = "https://github.com/kitfist0/MyPassMan/blob/main/LICENSE"
+private const val SOURCE_CODE_URL = "https://github.com/kitfist0/MyPassMan"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -267,6 +269,11 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Copyright,
                         label = stringResource(R.string.about_copyright),
                         onClick = { uriHandler.openUri(LICENSE_URL) },
+                    )
+                    AboutDialogAction(
+                        icon = Icons.Outlined.Code,
+                        label = stringResource(R.string.about_source_code),
+                        onClick = { uriHandler.openUri(SOURCE_CODE_URL) },
                     )
                     TextButton(
                         onClick = { viewModel.dismissAboutDialog() },
