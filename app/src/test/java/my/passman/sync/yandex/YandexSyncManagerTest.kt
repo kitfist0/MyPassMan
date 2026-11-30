@@ -331,6 +331,14 @@ class YandexSyncManagerTest {
             }
     }
 
+    @Test
+    fun getAccountEmail_delegatesToApiClient() =
+        runTest {
+            coEvery { apiClient.getAccountEmail(TOKEN) } returns "user@example.com"
+
+            assertEquals("user@example.com", manager.getAccountEmail(TOKEN))
+        }
+
     private companion object {
         const val TOKEN = "token"
         const val PATH = "app:/backup.pman"

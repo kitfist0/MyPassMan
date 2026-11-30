@@ -29,6 +29,12 @@ class YandexUnauthorizedException : IOException("Yandex Disk rejected the access
 class YandexDiskApiClient @Inject constructor(
     private val api: YandexDiskRestApi,
 ) {
+    suspend fun getAccountEmail(accessToken: String): String {
+        val response = api.getAccountInfo(authHeader(accessToken)).requireSuccess("load the account email")
+        return response.body()?.defaultEmail?.takeIf { it.isNotBlank() }
+            ?: error("Yandex ID did not return an account email")
+    }
+
     suspend fun findBackupFile(accessToken: String): RemoteYandexFile? {
         val response = api.getResourceMeta(authHeader(accessToken), BACKUP_PATH)
         // Only a 404 means "no backup yet". Any other error must not be mistaken for it,
