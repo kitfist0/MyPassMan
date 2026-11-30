@@ -42,6 +42,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -536,18 +537,24 @@ fun SettingsScreen(
                     )
                 }
             }
+            SyncSettingsCard(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                viewModel = viewModel,
+                state = state,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
             if (useTwoColumns) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) { generalAndThemeCards() }
-                    BackupSettingsCard(modifier = Modifier.weight(1f), viewModel = viewModel, state = state)
+                    BackupSettingsCard(modifier = Modifier.weight(1f), viewModel = viewModel)
                 }
             } else {
                 generalAndThemeCards()
                 Spacer(modifier = Modifier.height(16.dp))
-                BackupSettingsCard(modifier = Modifier.fillMaxWidth(), viewModel = viewModel, state = state)
+                BackupSettingsCard(modifier = Modifier.fillMaxWidth(), viewModel = viewModel)
             }
         }
     }
@@ -688,10 +695,90 @@ private fun ThemeListItem(
 }
 
 @Composable
-private fun BackupSettingsCard(
+private fun SyncSettingsCard(
     modifier: Modifier,
     viewModel: SettingsViewModel,
     state: SettingsScreenState,
+) {
+    val isSyncEnabled = state.syncProvider != SyncProvider.NONE
+    val providerLabel =
+        when (state.syncProvider) {
+            SyncProvider.NONE -> stringResource(R.string.sync_provider_none)
+            SyncProvider.GOOGLE_DRIVE -> stringResource(R.string.sync_provider_google_drive)
+            SyncProvider.YANDEX_DISK -> stringResource(R.string.sync_provider_yandex_disk)
+        }
+    val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 90.dp)
+                    .clickable { viewModel.showSyncProviderDialog() }
+                    .padding(start = 24.dp, end = 8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(vertical = 16.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_cloud_sync),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = contentColor,
+                )
+                if (isSyncEnabled) {
+                    val lastSyncedLabel =
+                        state.lastSyncedAt?.let {
+                            stringResource(
+                                R.string.settings_drive_sync_last_synced,
+                                SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(it)),
+                            )
+                        } ?: stringResource(R.string.settings_drive_sync_never)
+                    state.syncAccountEmail?.let {
+                        Text(
+                            text = it,
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = lastSyncedLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = contentColor.copy(alpha = 0.75f),
+                    )
+                } else {
+                    Text(text = providerLabel, color = contentColor)
+                }
+            }
+            if (isSyncEnabled) {
+                IconButton(onClick = { viewModel.syncNow() }) {
+                    Icon(
+                        imageVector = Icons.Default.Sync,
+                        contentDescription = stringResource(R.string.settings_drive_sync_now),
+                        tint = contentColor,
+                    )
+                }
+            } else {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Cloud,
+                        contentDescription = null,
+                        tint = contentColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupSettingsCard(
+    modifier: Modifier,
+    viewModel: SettingsViewModel,
 ) {
     Card(
         modifier = modifier,
@@ -702,43 +789,6 @@ private fun BackupSettingsCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column {
-            val isSyncEnabled = state.syncProvider != SyncProvider.NONE
-            val providerLabel =
-                when (state.syncProvider) {
-                    SyncProvider.NONE -> stringResource(R.string.sync_provider_none)
-                    SyncProvider.GOOGLE_DRIVE -> stringResource(R.string.sync_provider_google_drive)
-                    SyncProvider.YANDEX_DISK -> stringResource(R.string.sync_provider_yandex_disk)
-                }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_cloud_sync)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.Cloud) },
-                supportingContent = {
-                    val lastSyncedLabel =
-                        if (isSyncEnabled) {
-                            state.lastSyncedAt?.let {
-                                stringResource(
-                                    R.string.settings_drive_sync_last_synced,
-                                    SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(it)),
-                                )
-                            } ?: stringResource(R.string.settings_drive_sync_never)
-                        } else {
-                            null
-                        }
-                    Text(lastSyncedLabel ?: providerLabel)
-                },
-                trailingContent = {
-                    if (isSyncEnabled) {
-                        IconButton(onClick = { viewModel.syncNow() }) {
-                            Icon(
-                                imageVector = Icons.Default.Sync,
-                                contentDescription = stringResource(R.string.settings_drive_sync_now),
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier.clickable { viewModel.showSyncProviderDialog() },
-            )
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_export)) },
                 leadingContent = { SettingsIcon(Icons.Outlined.Upload) },
