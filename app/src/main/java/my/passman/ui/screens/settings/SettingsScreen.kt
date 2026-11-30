@@ -21,7 +21,7 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Download
@@ -765,7 +765,7 @@ private fun SyncSettingsCard(
             } else {
                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Outlined.Cloud,
+                        imageVector = Icons.Outlined.CloudOff,
                         contentDescription = null,
                         tint = contentColor,
                     )
