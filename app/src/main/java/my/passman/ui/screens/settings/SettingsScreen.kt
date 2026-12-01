@@ -707,11 +707,22 @@ private fun SyncSettingsCard(
             SyncProvider.GOOGLE_DRIVE -> stringResource(R.string.sync_provider_google_drive)
             SyncProvider.YANDEX_DISK -> stringResource(R.string.sync_provider_yandex_disk)
         }
-    val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val containerColor =
+        if (isSyncEnabled) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.tertiaryContainer
+        }
+    val contentColor =
+        if (isSyncEnabled) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onTertiaryContainer
+        }
 
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Row(
