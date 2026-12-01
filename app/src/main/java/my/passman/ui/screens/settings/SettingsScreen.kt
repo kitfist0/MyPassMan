@@ -725,9 +725,16 @@ private fun SyncSettingsCard(
         ) {
             Column(modifier = Modifier.weight(1f).padding(vertical = 16.dp)) {
                 Text(
-                    text = stringResource(R.string.settings_cloud_sync),
+                    text =
+                        if (isSyncEnabled) {
+                            state.syncAccountEmail.orEmpty()
+                        } else {
+                            stringResource(R.string.settings_cloud_sync)
+                        },
                     style = MaterialTheme.typography.headlineSmall,
                     color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (isSyncEnabled) {
                     val lastSyncedLabel =
@@ -737,14 +744,6 @@ private fun SyncSettingsCard(
                                 SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(it)),
                             )
                         } ?: stringResource(R.string.settings_drive_sync_never)
-                    state.syncAccountEmail?.let {
-                        Text(
-                            text = it,
-                            color = contentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                     Text(
                         text = lastSyncedLabel,
                         style = MaterialTheme.typography.bodySmall,
