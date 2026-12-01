@@ -17,10 +17,10 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Copyright
@@ -753,22 +753,12 @@ private fun SyncSettingsCard(
                     Text(text = providerLabel, color = contentColor)
                 }
             }
-            if (isSyncEnabled) {
-                IconButton(onClick = { viewModel.syncNow() }) {
-                    Icon(
-                        imageVector = Icons.Default.Sync,
-                        contentDescription = stringResource(R.string.settings_drive_sync_now),
-                        tint = contentColor,
-                    )
-                }
-            } else {
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.CloudOff,
-                        contentDescription = null,
-                        tint = contentColor,
-                    )
-                }
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (isSyncEnabled) Icons.Outlined.Cloud else Icons.Outlined.CloudOff,
+                    contentDescription = null,
+                    tint = contentColor,
+                )
             }
         }
     }
