@@ -4,6 +4,7 @@ import android.app.assist.AssistStructure
 import android.os.Build
 import android.os.CancellationSignal
 import android.service.autofill.AutofillService
+import android.content.Intent
 import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
 import android.service.autofill.FillRequest
@@ -53,8 +54,36 @@ class MyPassManAutofillService : AutofillService() {
 
         scope.launch {
             runCatching {
+                val recordsResult = recordRepository.getRecordsList()
+
+                // If DB is locked (returns failure, most likely due to SQLCipher closed state)
+                // we return an authentication intent so the user can unlock the vault.
+                if (recordsResult.isFailure) {
+                    val authIntent = Intent(this@MyPassManAutofillService, my.passman.autofill.ui.AutofillAuthActivity::class.java).apply {
+                        putExtra(android.view.autofill.AutofillManager.EXTRA_ASSIST_STRUCTURE, structure)
+                    }
+                    
+                    val presentation = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
+                        setTextViewText(android.R.id.text1, getString(my.passman.R.string.unlock_vault))
+                    }
+                    
+                    val pendingIntent = android.app.PendingIntent.getActivity(
+                        this@MyPassManAutofillService,
+                        1001,
+                        authIntent,
+                        android.app.PendingIntent.FLAG_MUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                    
+                    val responseBuilder = FillResponse.Builder()
+                        .setAuthentication(arrayOf(parsed.usernameId ?: parsed.passwordId!!), pendingIntent.intentSender, presentation)
+                        .build()
+                        
+                    callback.onSuccess(responseBuilder)
+                    return@runCatching
+                }
+                
                 // Collect records that match domain or package name
-                val records = recordRepository.getRecordsList().getOrThrow().filter {
+                val records = recordsResult.getOrThrow().filter {
                     it.name.contains(query, ignoreCase = true) ||
                     it.login.contains(query, ignoreCase = true) ||
                     it.comment.contains(query, ignoreCase = true)

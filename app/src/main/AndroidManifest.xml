@@ -52,6 +52,12 @@
                 android:name="android.autofill"
                 android:resource="@xml/autofill_service_config" />
         </service>
+
+        <activity
+            android:name=".autofill.ui.AutofillAuthActivity"
+            android:exported="false"
+            tools:targetApi="o"
+            android:theme="@style/Theme.MyPassMan.Starting" />
     </application>
 
 </manifest>
