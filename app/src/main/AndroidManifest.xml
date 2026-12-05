@@ -40,7 +40,7 @@
         </activity>
 
         <service
-            android:name=".autofill.MyPassManAutofillService"
+            android:name=".PassManAutofillService"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_AUTOFILL_SERVICE"
@@ -54,7 +54,7 @@
         </service>
 
         <activity
-            android:name=".autofill.ui.AutofillAuthActivity"
+            android:name=".ui.autofill.AutofillAuthActivity"
             android:exported="false"
             tools:targetApi="o"
             android:theme="@style/Theme.MyPassMan.Starting" />

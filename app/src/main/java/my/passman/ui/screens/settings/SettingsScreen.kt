@@ -657,12 +657,13 @@ private fun GeneralSettingsCard(
             
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_autofill)) },
-                supportingContent = { 
-                    Text(
-                        stringResource(if (isAutofillEnabled) R.string.autofill_enabled else R.string.settings_autofill_desc)
-                    ) 
-                },
                 leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Input) },
+                trailingContent = {
+                    Switch(
+                        checked = isAutofillEnabled,
+                        onCheckedChange = null // Click is handled by the ListItem
+                    )
+                },
                 modifier = Modifier.clickable { 
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                         val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).apply {

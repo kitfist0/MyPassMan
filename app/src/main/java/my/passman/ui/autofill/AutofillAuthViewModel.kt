@@ -1,4 +1,4 @@
-package my.passman.autofill.ui
+package my.passman.ui.autofill
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

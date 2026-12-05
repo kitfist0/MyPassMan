@@ -1,5 +1,6 @@
-package my.passman.autofill
+package my.passman
 
+import android.app.PendingIntent
 import android.app.assist.AssistStructure
 import android.os.Build
 import android.os.CancellationSignal
@@ -12,8 +13,10 @@ import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
 import android.util.Log
+import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
+import my.passman.util.AutofillUtils
 import androidx.annotation.RequiresApi
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -21,11 +24,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import my.passman.data.RecordRepository
+import my.passman.ui.autofill.AutofillAuthActivity
 import javax.inject.Inject
 
 @RequiresApi(Build.VERSION_CODES.O)
 @AndroidEntryPoint
-class MyPassManAutofillService : AutofillService() {
+class PassManAutofillService : AutofillService() {
 
     @Inject
     lateinit var recordRepository: RecordRepository
@@ -59,19 +63,19 @@ class MyPassManAutofillService : AutofillService() {
                 // If DB is locked (returns failure, most likely due to SQLCipher closed state)
                 // we return an authentication intent so the user can unlock the vault.
                 if (recordsResult.isFailure) {
-                    val authIntent = Intent(this@MyPassManAutofillService, my.passman.autofill.ui.AutofillAuthActivity::class.java).apply {
-                        putExtra(android.view.autofill.AutofillManager.EXTRA_ASSIST_STRUCTURE, structure)
+                    val authIntent = Intent(this@PassManAutofillService, AutofillAuthActivity::class.java).apply {
+                        putExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE, structure)
                     }
                     
                     val presentation = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
-                        setTextViewText(android.R.id.text1, getString(my.passman.R.string.unlock_vault))
+                        setTextViewText(android.R.id.text1, getString(R.string.unlock_vault))
                     }
                     
-                    val pendingIntent = android.app.PendingIntent.getActivity(
-                        this@MyPassManAutofillService,
+                    val pendingIntent = PendingIntent.getActivity(
+                        this@PassManAutofillService,
                         1001,
                         authIntent,
-                        android.app.PendingIntent.FLAG_MUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+                        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                     )
                     
                     val responseBuilder = FillResponse.Builder()

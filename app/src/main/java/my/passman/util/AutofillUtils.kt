@@ -1,4 +1,4 @@
-package my.passman.autofill
+package my.passman.util
 
 import android.app.assist.AssistStructure
 import android.os.Build

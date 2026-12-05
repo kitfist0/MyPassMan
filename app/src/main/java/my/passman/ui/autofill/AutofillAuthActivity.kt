@@ -1,4 +1,4 @@
-package my.passman.autofill.ui
+package my.passman.ui.autofill
 
 import android.app.assist.AssistStructure
 import android.content.Intent
@@ -17,8 +17,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import my.passman.autofill.AutofillUtils
-import my.passman.data.Record
+import my.passman.util.AutofillUtils
 import my.passman.ui.screens.pin.PinMode
 import my.passman.ui.screens.pin.PinScreen
 import my.passman.ui.screens.pin.PinViewModel
