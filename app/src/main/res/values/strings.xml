@@ -50,9 +50,7 @@
     <string name="new_record">New Record</string>
 
     <!-- Autofill -->
-    <string name="settings_autofill">Autofill</string>
-    <string name="settings_autofill_desc">Set as autofill provider</string>
-    <string name="autofill_enabled">Autofill is enabled</string>
+    <string name="settings_autofill">Use as autofill provider</string>
     <string name="unlock_vault">Unlock Vault</string>
     <string name="edit_record">Edit Record</string>
     <string name="back_description">Back</string>
