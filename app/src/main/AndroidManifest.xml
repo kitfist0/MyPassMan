@@ -56,6 +56,7 @@
         <activity
             android:name=".ui.autofill.AutofillAuthActivity"
             android:exported="false"
+            android:excludeFromRecents="true"
             tools:targetApi="o"
             android:theme="@style/Theme.MyPassMan.Starting" />
     </application>
