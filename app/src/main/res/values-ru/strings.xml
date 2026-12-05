@@ -48,6 +48,11 @@
     <string name="delete_record_text">Вы уверены, что хотите удалить эту запись? Это действие необратимо.</string>
     <string name="delete">Удалить</string>
     <string name="new_record">Новая запись</string>
+
+    <!-- Autofill -->
+    <string name="settings_autofill">Автозаполнение</string>
+    <string name="settings_autofill_desc">Использовать для автозаполнения</string>
+    <string name="autofill_enabled">Автозаполнение включено</string>
     <string name="unlock_vault">Разблокировать хранилище</string>
     <string name="edit_record">Редактирование записи</string>
     <string name="back_description">Назад</string>
