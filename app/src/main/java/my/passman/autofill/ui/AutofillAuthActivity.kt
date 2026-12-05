@@ -10,65 +10,54 @@ import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import my.passman.autofill.AutofillUtils
-import my.passman.data.RecordRepository
-import my.passman.data.SettingsRepository
+import my.passman.data.Record
 import my.passman.ui.screens.pin.PinMode
 import my.passman.ui.screens.pin.PinScreen
 import my.passman.ui.screens.pin.PinViewModel
 import my.passman.ui.theme.MyPassManTheme
-import javax.inject.Inject
 
 @RequiresApi(Build.VERSION_CODES.O)
 @AndroidEntryPoint
 class AutofillAuthActivity : FragmentActivity() {
 
-    @Inject
-    lateinit var recordRepository: RecordRepository
-
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
-
-    @Inject
-    lateinit var pinViewModelFactory: PinViewModel.Factory
-
-    private val pinViewModel: PinViewModel by viewModels {
-        object : androidx.lifecycle.ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
-                return pinViewModelFactory.create(PinMode.UNLOCK) as T
-            }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // If no PIN is configured, we shouldn't be here, but just in case:
-        val hasPin = runBlocking { settingsRepository.pinHash.first() != null }
-        if (!hasPin) {
-            cancelAutofill()
-            return
-        }
-
         setContent {
             MyPassManTheme {
-                PinScreen(
-                    viewModel = pinViewModel,
-                    onBack = { cancelAutofill() },
-                    onSuccess = { onUnlockSuccess() }
-                )
+                val autofillViewModel = hiltViewModel<AutofillAuthViewModel>()
+                val hasPin by autofillViewModel.hasPin.collectAsStateWithLifecycle()
+                
+                if (hasPin == false) {
+                    LaunchedEffect(Unit) {
+                        cancelAutofill()
+                    }
+                } else if (hasPin == true) {
+                    val pinViewModel = hiltViewModel<PinViewModel, PinViewModel.Factory>(
+                        creationCallback = { factory ->
+                            factory.create(PinMode.UNLOCK)
+                        }
+                    )
+                    
+                    PinScreen(
+                        viewModel = pinViewModel,
+                        onBack = { cancelAutofill() },
+                        onSuccess = { onUnlockSuccess(autofillViewModel) }
+                    )
+                }
             }
         }
     }
 
-    private fun onUnlockSuccess() {
+    private fun onUnlockSuccess(viewModel: AutofillAuthViewModel) {
         val structure = intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE)
         if (structure == null) {
             cancelAutofill()
@@ -78,51 +67,45 @@ class AutofillAuthActivity : FragmentActivity() {
         val parsed = AutofillUtils.parseStructure(structure)
         val query = parsed.webDomain ?: parsed.packageName ?: ""
 
-        val records = runCatching {
-            runBlocking { recordRepository.getRecordsList().getOrThrow() }
-        }.getOrNull()?.filter {
-            it.name.contains(query, ignoreCase = true) ||
-            it.login.contains(query, ignoreCase = true) ||
-            it.comment.contains(query, ignoreCase = true)
-        } ?: emptyList()
-
-        if (records.isEmpty()) {
-            cancelAutofill()
-            return
-        }
-
-        val responseBuilder = FillResponse.Builder()
-        records.take(MAX_AUTOFILL_SUGGESTIONS).forEach { record ->
-            val datasetBuilder = Dataset.Builder()
-
-            val remoteViews = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
-                setTextViewText(android.R.id.text1, record.name.ifBlank { record.login })
+        viewModel.getRecordsForAutofill(query) { records ->
+            if (records.isEmpty()) {
+                cancelAutofill()
+                return@getRecordsForAutofill
             }
 
-            parsed.usernameId?.let { id ->
-                datasetBuilder.setValue(
-                    id,
-                    AutofillValue.forText(record.login),
-                    remoteViews
-                )
-            }
-            parsed.passwordId?.let { id ->
-                datasetBuilder.setValue(
-                    id,
-                    AutofillValue.forText(record.secret),
-                    remoteViews
-                )
-            }
-            responseBuilder.addDataset(datasetBuilder.build())
-        }
+            val responseBuilder = FillResponse.Builder()
+            records.take(MAX_AUTOFILL_SUGGESTIONS).forEach { record ->
+                val datasetBuilder = Dataset.Builder()
 
-        val fillResponse = responseBuilder.build()
-        val replyIntent = Intent().apply {
-            putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, fillResponse)
-        }
+                val remoteViews = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
+                    setTextViewText(android.R.id.text1, record.name.ifBlank { record.login })
+                }
 
-        setResult(RESULT_OK, replyIntent)
-        finish()
+                parsed.usernameId?.let { id ->
+                    datasetBuilder.setValue(
+                        id,
+                        AutofillValue.forText(record.login),
+                        remoteViews
+                    )
+                }
+                parsed.passwordId?.let { id ->
+                    datasetBuilder.setValue(
+                        id,
+                        AutofillValue.forText(record.secret),
+                        remoteViews
+                    )
+                }
+                responseBuilder.addDataset(datasetBuilder.build())
+            }
+
+            val fillResponse = responseBuilder.build()
+            val replyIntent = Intent().apply {
+                putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, fillResponse)
+            }
+
+            setResult(RESULT_OK, replyIntent)
+            finish()
+        }
     }
 
     private fun cancelAutofill() {
