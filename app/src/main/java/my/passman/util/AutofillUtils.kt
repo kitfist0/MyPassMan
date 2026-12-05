@@ -25,6 +25,15 @@ object AutofillUtils {
         return parsed
     }
 
+    fun parseStructureValues(structure: AssistStructure, parsed: ParsedStructure) {
+        val nodes = structure.windowNodeCount
+        for (i in 0 until nodes) {
+            val windowNode = structure.getWindowNodeAt(i)
+            val viewNode = windowNode.rootViewNode
+            traverseNodeForValues(viewNode, parsed)
+        }
+    }
+
     private fun traverseNode(viewNode: AssistStructure.ViewNode, parsed: ParsedStructure) {
         if ((parsed.webDomain == null) && (viewNode.webDomain != null)) {
             parsed.webDomain = viewNode.webDomain
@@ -57,6 +66,18 @@ object AutofillUtils {
         }
     }
 
+    private fun traverseNodeForValues(viewNode: AssistStructure.ViewNode, parsed: ParsedStructure) {
+        if (viewNode.autofillId == parsed.usernameId && viewNode.text != null) {
+            parsed.usernameValue = viewNode.text.toString()
+        } else if (viewNode.autofillId == parsed.passwordId && viewNode.text != null) {
+            parsed.passwordValue = viewNode.text.toString()
+        }
+
+        for (i in 0 until viewNode.childCount) {
+            traverseNodeForValues(viewNode.getChildAt(i), parsed)
+        }
+    }
+
     private fun isPasswordField(node: AssistStructure.ViewNode): Boolean {
         // Checking for common password input types (e.g., TYPE_TEXT_VARIATION_PASSWORD)
         // AssistStructure.ViewNode.inputType is not directly available, but we can look at the view's class or properties if available
@@ -79,5 +100,7 @@ object AutofillUtils {
         var packageName: String? = null
         var usernameId: AutofillId? = null
         var passwordId: AutofillId? = null
+        var usernameValue: String? = null
+        var passwordValue: String? = null
     }
 }

@@ -93,12 +93,30 @@ class PassManAutofillService : AutofillService() {
                     it.comment.contains(query, ignoreCase = true)
                 }
 
+                val autofillIds = listOfNotNull(parsed.usernameId, parsed.passwordId).toTypedArray()
+
                 if (records.isEmpty()) {
-                    callback.onSuccess(null)
+                    val emptyResponseBuilder = FillResponse.Builder()
+                    if (autofillIds.isNotEmpty()) {
+                        val saveInfo = android.service.autofill.SaveInfo.Builder(
+                            android.service.autofill.SaveInfo.SAVE_DATA_TYPE_PASSWORD or android.service.autofill.SaveInfo.SAVE_DATA_TYPE_USERNAME,
+                            autofillIds
+                        ).build()
+                        emptyResponseBuilder.setSaveInfo(saveInfo)
+                    }
+                    callback.onSuccess(emptyResponseBuilder.build())
                     return@runCatching
                 }
 
                 val responseBuilder = FillResponse.Builder()
+                if (autofillIds.isNotEmpty()) {
+                    val saveInfo = android.service.autofill.SaveInfo.Builder(
+                        android.service.autofill.SaveInfo.SAVE_DATA_TYPE_PASSWORD or android.service.autofill.SaveInfo.SAVE_DATA_TYPE_USERNAME,
+                        autofillIds
+                    ).build()
+                    responseBuilder.setSaveInfo(saveInfo)
+                }
+
                 records.take(MAX_AUTOFILL_SUGGESTIONS).forEach { record ->
                     val datasetBuilder = Dataset.Builder()
                     
@@ -132,7 +150,29 @@ class PassManAutofillService : AutofillService() {
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        // Not implemented for now (only filling)
+        val structure = request.fillContexts.last().structure
+        val parsed = AutofillUtils.parseStructure(structure)
+        AutofillUtils.parseStructureValues(structure, parsed)
+        
+        val username = parsed.usernameValue ?: ""
+        val password = parsed.passwordValue ?: ""
+        val name = parsed.webDomain ?: parsed.packageName ?: "Autofill"
+
+        if (password.isNotEmpty()) {
+            scope.launch {
+                val record = my.passman.data.Record(
+                    uuid = my.passman.data.Record.newUuid(),
+                    created = System.currentTimeMillis(),
+                    modified = System.currentTimeMillis(),
+                    name = name,
+                    login = username,
+                    secret = password,
+                    comment = "Saved via autofill",
+                    tagUuid = null
+                )
+                runCatching { recordRepository.saveRecord(record) }
+            }
+        }
         callback.onSuccess()
     }
 
