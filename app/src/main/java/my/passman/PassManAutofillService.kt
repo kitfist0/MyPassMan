@@ -60,93 +60,89 @@ class PassManAutofillService : AutofillService() {
             runCatching {
                 val recordsResult = recordRepository.getRecordsList()
 
-                // If DB is locked (returns failure, most likely due to SQLCipher closed state)
-                // we return an authentication intent so the user can unlock the vault.
                 if (recordsResult.isFailure) {
-                    val authIntent = Intent(this@PassManAutofillService, AutofillAuthActivity::class.java).apply {
-                        putExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE, structure)
-                    }
-                    
-                    val presentation = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
-                        setTextViewText(android.R.id.text1, getString(R.string.unlock_vault))
-                    }
-                    
-                    val pendingIntent = PendingIntent.getActivity(
-                        this@PassManAutofillService,
-                        1001,
-                        authIntent,
-                        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                    )
-                    
-                    val responseBuilder = FillResponse.Builder()
-                        .setAuthentication(arrayOf(parsed.usernameId ?: parsed.passwordId!!), pendingIntent.intentSender, presentation)
-                        .build()
-                        
-                    callback.onSuccess(responseBuilder)
+                    callback.onSuccess(buildAuthenticationResponse(structure, parsed))
                     return@runCatching
                 }
                 
-                // Collect records that match domain or package name
                 val records = recordsResult.getOrThrow().filter {
                     it.name.contains(query, ignoreCase = true) ||
                     it.login.contains(query, ignoreCase = true) ||
                     it.comment.contains(query, ignoreCase = true)
                 }
 
-                val autofillIds = listOfNotNull(parsed.usernameId, parsed.passwordId).toTypedArray()
-
-                if (records.isEmpty()) {
-                    val emptyResponseBuilder = FillResponse.Builder()
-                    if (autofillIds.isNotEmpty()) {
-                        val saveInfo = android.service.autofill.SaveInfo.Builder(
-                            android.service.autofill.SaveInfo.SAVE_DATA_TYPE_PASSWORD or android.service.autofill.SaveInfo.SAVE_DATA_TYPE_USERNAME,
-                            autofillIds
-                        ).build()
-                        emptyResponseBuilder.setSaveInfo(saveInfo)
-                    }
-                    callback.onSuccess(emptyResponseBuilder.build())
-                    return@runCatching
-                }
-
-                val responseBuilder = FillResponse.Builder()
-                if (autofillIds.isNotEmpty()) {
-                    val saveInfo = android.service.autofill.SaveInfo.Builder(
-                        android.service.autofill.SaveInfo.SAVE_DATA_TYPE_PASSWORD or android.service.autofill.SaveInfo.SAVE_DATA_TYPE_USERNAME,
-                        autofillIds
-                    ).build()
-                    responseBuilder.setSaveInfo(saveInfo)
-                }
-
-                records.take(MAX_AUTOFILL_SUGGESTIONS).forEach { record ->
-                    val datasetBuilder = Dataset.Builder()
-                    
-                    val remoteViews = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
-                        setTextViewText(android.R.id.text1, record.name.ifBlank { record.login })
-                    }
-                    
-                    parsed.usernameId?.let { id ->
-                        datasetBuilder.setValue(
-                            id,
-                            AutofillValue.forText(record.login),
-                            remoteViews
-                        )
-                    }
-                    parsed.passwordId?.let { id ->
-                        datasetBuilder.setValue(
-                            id,
-                            AutofillValue.forText(record.secret),
-                            remoteViews
-                        )
-                    }
-                    responseBuilder.addDataset(datasetBuilder.build())
-                }
-
-                callback.onSuccess(responseBuilder.build())
+                callback.onSuccess(buildFillResponse(records, parsed))
             }.onFailure { e ->
                 Log.e("AutofillService", "Error building fill response", e)
                 callback.onFailure(e.message)
             }
         }
+    }
+
+    private fun buildAuthenticationResponse(
+        structure: AssistStructure, 
+        parsed: AutofillUtils.ParsedStructure
+    ): FillResponse {
+        val authIntent = Intent(this, AutofillAuthActivity::class.java).apply {
+            putExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE, structure)
+        }
+        
+        val presentation = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
+            setTextViewText(android.R.id.text1, getString(R.string.unlock_vault))
+        }
+        
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            1001,
+            authIntent,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        
+        return FillResponse.Builder()
+            .setAuthentication(arrayOf(parsed.usernameId ?: parsed.passwordId!!), pendingIntent.intentSender, presentation)
+            .build()
+    }
+
+    private fun buildFillResponse(
+        records: List<my.passman.data.Record>, 
+        parsed: AutofillUtils.ParsedStructure
+    ): FillResponse {
+        val responseBuilder = FillResponse.Builder()
+        val autofillIds = listOfNotNull(parsed.usernameId, parsed.passwordId).toTypedArray()
+
+        if (autofillIds.isNotEmpty()) {
+            val saveInfo = android.service.autofill.SaveInfo.Builder(
+                android.service.autofill.SaveInfo.SAVE_DATA_TYPE_PASSWORD or android.service.autofill.SaveInfo.SAVE_DATA_TYPE_USERNAME,
+                autofillIds
+            ).build()
+            responseBuilder.setSaveInfo(saveInfo)
+        }
+
+        records.take(MAX_AUTOFILL_SUGGESTIONS).forEach { record ->
+            val datasetBuilder = Dataset.Builder()
+            
+            val remoteViews = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
+                setTextViewText(android.R.id.text1, record.name.ifBlank { record.login })
+            }
+            
+            parsed.usernameId?.let { id ->
+                datasetBuilder.setValue(
+                    id,
+                    AutofillValue.forText(record.login),
+                    remoteViews
+                )
+            }
+            parsed.passwordId?.let { id ->
+                datasetBuilder.setValue(
+                    id,
+                    AutofillValue.forText(record.secret),
+                    remoteViews
+                )
+            }
+            responseBuilder.addDataset(datasetBuilder.build())
+        }
+
+        return responseBuilder.build()
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
