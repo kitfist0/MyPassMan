@@ -48,6 +48,10 @@
     <string name="delete_record_text">Are you sure you want to delete this record? This action cannot be undone.</string>
     <string name="delete">Delete</string>
     <string name="new_record">New Record</string>
+
+    <!-- Autofill -->
+    <string name="settings_autofill">Use as autofill provider</string>
+    <string name="unlock_vault">Unlock Vault</string>
     <string name="edit_record">Edit Record</string>
     <string name="back_description">Back</string>
     <string name="delete_description">Delete</string>
