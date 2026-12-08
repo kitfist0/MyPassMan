@@ -1,6 +1,7 @@
 package my.passman.ui.screens.settings
 
 import android.app.PendingIntent
+import android.content.Intent
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,6 +22,7 @@ import my.passman.sync.google.GoogleDriveAuthResult
 import my.passman.sync.google.GoogleSyncManager
 import my.passman.sync.yandex.YandexAuthManager
 import my.passman.sync.yandex.YandexAuthResult
+import my.passman.sync.yandex.YandexLoginResult
 import my.passman.sync.yandex.YandexSyncManager
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
@@ -57,9 +59,6 @@ class SettingsViewModel @Inject constructor(
 
     /** Wallpaper-based dynamic color only exists on Android 12+. */
     val isDynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    val yandexAuthorizeUrl: String get() = yandexAuthManager.authorizeUrl
-    val yandexRedirectUri: String get() = yandexAuthManager.redirectUri
 
     private data class SyncSettings(
         val provider: SyncProvider,
@@ -123,7 +122,6 @@ class SettingsViewModel @Inject constructor(
                 showDisablePinDialog = dialogState.showDisablePinDialog,
                 showSyncProviderDialog = dialogState.showSyncProviderDialog,
                 showSyncPassphraseDialog = dialogState.showSyncPassphraseDialog,
-                showYandexLoginDialog = dialogState.showYandexLoginDialog,
                 showResetBackupDialog = dialogState.showResetBackupDialog,
                 backupMode = dialogState.backupMode,
                 syncProvider = sync.provider,
@@ -143,7 +141,6 @@ class SettingsViewModel @Inject constructor(
         val showDisablePinDialog: Boolean = false,
         val showSyncProviderDialog: Boolean = false,
         val showSyncPassphraseDialog: Boolean = false,
-        val showYandexLoginDialog: Boolean = false,
         val showResetBackupDialog: Boolean = false,
         val backupMode: BackupMode? = null,
     )
@@ -155,6 +152,10 @@ class SettingsViewModel @Inject constructor(
 
         data class RequestDriveConsent(
             val pendingIntent: PendingIntent,
+        ) : SettingsEvent()
+
+        data class RequestYandexLogin(
+            val intent: Intent,
         ) : SettingsEvent()
     }
 
@@ -328,11 +329,6 @@ class SettingsViewModel @Inject constructor(
         pendingSyncProvider = SyncProvider.NONE
     }
 
-    fun dismissYandexLoginDialog() {
-        _dialogState.update { it.copy(showYandexLoginDialog = false) }
-        viewModelScope.launch { abortSyncSetupIfPending() }
-    }
-
     private var isSettingUpSync = false
     private var isSelectingAccount = false
     private var pendingSyncProvider: SyncProvider = SyncProvider.NONE
@@ -370,7 +366,7 @@ class SettingsViewModel @Inject constructor(
             SyncProvider.YANDEX_DISK ->
                 when (yandexAuthManager.authorize()) {
                     is YandexAuthResult.Authorized -> onAccountSelected()
-                    YandexAuthResult.LoginRequired -> _dialogState.update { it.copy(showYandexLoginDialog = true) }
+                    YandexAuthResult.LoginRequired -> _events.send(SettingsEvent.RequestYandexLogin(yandexAuthManager.loginIntent))
                 }
 
             SyncProvider.NONE -> Unit
@@ -404,8 +400,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             when (settingsRepository.syncProvider.first()) {
                 SyncProvider.GOOGLE_DRIVE -> googleSyncManager.signOut()
-                SyncProvider.YANDEX_DISK -> yandexAuthManager.signOut()
-                SyncProvider.NONE -> Unit
+                SyncProvider.YANDEX_DISK, SyncProvider.NONE -> Unit
             }
             syncScheduler.disablePeriodicSync()
             settingsRepository.clearSyncState()
@@ -416,9 +411,21 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { runSync() }
     }
 
-    /** Called once the Yandex OAuth WebView captures an access token from the redirect. */
+    fun onYandexLoginResult(data: Intent?) {
+        when (val result = yandexAuthManager.parseLoginResult(data)) {
+            is YandexLoginResult.Authorized -> onYandexTokenReceived(result.accessToken)
+            YandexLoginResult.Cancelled ->
+                viewModelScope.launch { abortSyncSetupIfPending() }
+
+            YandexLoginResult.Failed ->
+                viewModelScope.launch {
+                    abortSyncSetupIfPending()
+                    eventBus.send(AppEvent.ShowToast(textOf(R.string.yandex_sign_in_failed)))
+                }
+        }
+    }
+
     fun onYandexTokenReceived(accessToken: String) {
-        _dialogState.update { it.copy(showYandexLoginDialog = false) }
         viewModelScope.launch {
             yandexAuthManager.saveToken(accessToken)
             if (isSelectingAccount) {
@@ -448,7 +455,7 @@ class SettingsViewModel @Inject constructor(
                     _events.send(SettingsEvent.RequestDriveConsent(result.pendingIntent))
 
                 SyncResult.LoginRequired ->
-                    _dialogState.update { it.copy(showYandexLoginDialog = true) }
+                    _events.send(SettingsEvent.RequestYandexLogin(yandexAuthManager.loginIntent))
 
                 is SyncResult.Uploaded -> {
                     isSettingUpSync = false
@@ -509,7 +516,7 @@ class SettingsViewModel @Inject constructor(
                 _events.send(SettingsEvent.RequestDriveConsent(result.pendingIntent))
 
             SyncResult.LoginRequired ->
-                _dialogState.update { it.copy(showYandexLoginDialog = true) }
+                _events.send(SettingsEvent.RequestYandexLogin(yandexAuthManager.loginIntent))
 
             is SyncResult.Uploaded -> {
                 isSettingUpSync = false

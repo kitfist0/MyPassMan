@@ -49,21 +49,12 @@ android {
         applicationId = "my.passman"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField(
-            "String",
-            "YANDEX_CLIENT_ID",
-            "\"${localProperties.getProperty("YANDEX_CLIENT_ID", "")}\"",
-        )
-        buildConfigField(
-            "String",
-            "YANDEX_REDIRECT_URI",
-            "\"${localProperties.getProperty("YANDEX_REDIRECT_URI", "")}\"",
-        )
+        manifestPlaceholders["YANDEX_CLIENT_ID"] = localProperties.getProperty("YANDEX_CLIENT_ID", "")
     }
 
     signingConfigs {
@@ -199,6 +190,7 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.hilt.work)
+    implementation(libs.yandex.authsdk)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.play.services.auth)
     implementation(libs.google.api.client) {

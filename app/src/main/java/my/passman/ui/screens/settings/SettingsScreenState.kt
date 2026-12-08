@@ -18,7 +18,6 @@ data class SettingsScreenState(
     val showDisablePinDialog: Boolean = false,
     val showSyncProviderDialog: Boolean = false,
     val showSyncPassphraseDialog: Boolean = false,
-    val showYandexLoginDialog: Boolean = false,
     val showResetBackupDialog: Boolean = false,
     val backupMode: BackupMode? = null,
     val syncProvider: SyncProvider = SyncProvider.NONE,

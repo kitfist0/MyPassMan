@@ -21,7 +21,7 @@ sealed class SyncResult {
     data object InvalidPassphrase : SyncResult()
 
     // No cached provider credential — the caller must show its own interactive login
-    // (e.g. Yandex's WebView OAuth flow) before a sync can proceed.
+    // (e.g. Yandex Login SDK) before a sync can proceed.
     data object LoginRequired : SyncResult()
 
     data class Failed(

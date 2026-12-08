@@ -106,6 +106,13 @@ fun SettingsScreen(
             viewModel.onDriveConsentResult(result.resultCode == Activity.RESULT_OK)
         }
 
+    val yandexLoginLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult(),
+        ) { result ->
+            viewModel.onYandexLoginResult(result.data)
+        }
+
     LaunchedEffect(viewModel) {
         for (event in viewModel.events) {
             when (event) {
@@ -119,6 +126,9 @@ fun SettingsScreen(
                     driveConsentLauncher.launch(
                         IntentSenderRequest.Builder(event.pendingIntent.intentSender).build(),
                     )
+                }
+                is SettingsViewModel.SettingsEvent.RequestYandexLogin -> {
+                    yandexLoginLauncher.launch(event.intent)
                 }
             }
         }
@@ -389,15 +399,6 @@ fun SettingsScreen(
                 )
             }
         }
-    }
-
-    if (state.showYandexLoginDialog) {
-        YandexLoginDialog(
-            authorizeUrl = viewModel.yandexAuthorizeUrl,
-            redirectUri = viewModel.yandexRedirectUri,
-            onToken = { token -> viewModel.onYandexTokenReceived(token) },
-            onDismiss = { viewModel.dismissYandexLoginDialog() },
-        )
     }
 
     if (state.showBackupPasswordDialog) {

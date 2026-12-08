@@ -1,6 +1,7 @@
 package my.passman.ui.screens.settings
 
 import android.app.PendingIntent
+import android.content.Intent
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -30,6 +31,7 @@ import my.passman.sync.google.GoogleDriveAuthResult
 import my.passman.sync.google.GoogleSyncManager
 import my.passman.sync.yandex.YandexAuthManager
 import my.passman.sync.yandex.YandexAuthResult
+import my.passman.sync.yandex.YandexLoginResult
 import my.passman.sync.yandex.YandexSyncManager
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
@@ -79,10 +81,10 @@ class SettingsViewModelTest {
     private val backupManager = mockk<BackupManager>(relaxUnitFun = true)
     private val googleSyncManager = mockk<GoogleSyncManager>(relaxUnitFun = true)
     private val yandexSyncManager = mockk<YandexSyncManager>()
+    private val yandexLoginIntent = mockk<Intent>()
     private val yandexAuthManager =
         mockk<YandexAuthManager>(relaxUnitFun = true) {
-            every { authorizeUrl } returns "https://oauth.example/authorize"
-            every { redirectUri } returns "passman://yandex"
+            every { loginIntent } returns yandexLoginIntent
         }
     private val syncScheduler = mockk<SyncScheduler>(relaxUnitFun = true)
     private val biometricAvailability = mockk<BiometricAvailability> { every { isAvailable() } returns true }
@@ -156,14 +158,12 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun exposesFingerprintAvailabilityAndYandexEndpoints() =
+    fun exposesFingerprintAvailability() =
         runTest {
             every { biometricAvailability.isAvailable() } returns false
             val vm = viewModel()
 
             assertFalse(vm.isFingerprintAvailable)
-            assertEquals("https://oauth.example/authorize", vm.yandexAuthorizeUrl)
-            assertEquals("passman://yandex", vm.yandexRedirectUri)
         }
 
     @Test
@@ -485,50 +485,77 @@ class SettingsViewModelTest {
             }
 
         @Test
-        fun yandex_authorized_asksPassphrase() =
+        fun yandex_authorized_asksPassphraseThenEnablesAndSyncs() =
             runTest {
                 coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+                coEvery { yandexSyncManager.sync() } returns SyncResult.Uploaded
                 val vm = viewModel()
 
                 vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
                 advanceUntilIdle()
-
                 assertTrue(vm.state.showSyncPassphraseDialog)
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                coVerify {
+                    settingsRepository.setSyncProvider(SyncProvider.YANDEX_DISK)
+                    yandexSyncManager.sync()
+                }
+                assertEquals(toast(R.string.sync_uploaded), toasts())
             }
 
         @Test
         fun yandex_loginRequired_thenToken_asksPassphrase() =
             runTest {
                 coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.LoginRequired
+                every { yandexAuthManager.parseLoginResult(null) } returns YandexLoginResult.Authorized("token")
                 val vm = viewModel()
 
                 vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
                 advanceUntilIdle()
-                assertTrue(vm.state.showYandexLoginDialog)
+                assertEquals(listOf(SettingsEvent.RequestYandexLogin(yandexLoginIntent)), vm.events.drain())
 
-                vm.onYandexTokenReceived("token")
+                vm.onYandexLoginResult(null)
                 advanceUntilIdle()
 
-                assertFalse(vm.state.showYandexLoginDialog)
                 assertTrue(vm.state.showSyncPassphraseDialog)
                 coVerify { yandexAuthManager.saveToken("token") }
                 coVerify(exactly = 0) { yandexSyncManager.sync() }
             }
 
         @Test
-        fun yandex_loginDismissed_abortsSelection() =
+        fun yandex_loginCancelled_abortsSelection() =
             runTest {
                 coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.LoginRequired
+                every { yandexAuthManager.parseLoginResult(null) } returns YandexLoginResult.Cancelled
                 val vm = viewModel()
                 vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
                 advanceUntilIdle()
+                vm.events.drain()
 
-                vm.dismissYandexLoginDialog()
+                vm.onYandexLoginResult(null)
                 advanceUntilIdle()
 
-                assertFalse(vm.state.showYandexLoginDialog)
                 assertFalse(vm.state.showSyncPassphraseDialog)
                 verify(exactly = 0) { syncScheduler.disablePeriodicSync() }
+            }
+
+        @Test
+        fun yandex_loginFailed_showsError() =
+            runTest {
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.LoginRequired
+                every { yandexAuthManager.parseLoginResult(null) } returns YandexLoginResult.Failed
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
+                advanceUntilIdle()
+                vm.events.drain()
+
+                vm.onYandexLoginResult(null)
+                advanceUntilIdle()
+
+                assertFalse(vm.state.showSyncPassphraseDialog)
+                assertEquals(toast(R.string.yandex_sign_in_failed), toasts())
             }
 
         @Test
@@ -600,7 +627,7 @@ class SettingsViewModelTest {
             }
 
         @Test
-        fun fromYandex_signsOutAndClearsState() =
+        fun fromYandex_clearsState() =
             runTest {
                 syncProvider.value = SyncProvider.YANDEX_DISK
                 val vm = viewModel()
@@ -608,7 +635,6 @@ class SettingsViewModelTest {
                 vm.disableSync()
                 advanceUntilIdle()
 
-                coVerify { yandexAuthManager.signOut() }
                 verify { syncScheduler.disablePeriodicSync() }
                 coVerify { settingsRepository.clearSyncState() }
             }
@@ -622,7 +648,6 @@ class SettingsViewModelTest {
                 advanceUntilIdle()
 
                 coVerify(exactly = 0) { googleSyncManager.signOut() }
-                coVerify(exactly = 0) { yandexAuthManager.signOut() }
                 coVerify { settingsRepository.clearSyncState() }
             }
     }
@@ -687,9 +712,11 @@ class SettingsViewModelTest {
             }
 
         @Test
-        fun loginRequired_showsYandexLogin() =
+        fun loginRequired_requestsYandexLogin() =
             runTest {
-                assertTrue(syncWith(SyncResult.LoginRequired).state.showYandexLoginDialog)
+                val vm = syncWith(SyncResult.LoginRequired)
+
+                assertEquals(listOf(SettingsEvent.RequestYandexLogin(yandexLoginIntent)), vm.events.drain())
             }
 
         @Test
@@ -784,9 +811,11 @@ class SettingsViewModelTest {
             }
 
         @Test
-        fun loginRequired_showsYandexLogin() =
+        fun loginRequired_requestsYandexLogin() =
             runTest {
-                assertTrue(resetWith(SyncProvider.YANDEX_DISK, SyncResult.LoginRequired).state.showYandexLoginDialog)
+                val vm = resetWith(SyncProvider.YANDEX_DISK, SyncResult.LoginRequired)
+
+                assertEquals(listOf(SettingsEvent.RequestYandexLogin(yandexLoginIntent)), vm.events.drain())
             }
 
         @Test

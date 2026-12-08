@@ -141,7 +141,7 @@
     <string name="reset_backup_title">Forgot the backup password?</string>
     <string name="reset_backup_text">The backup in the cloud was encrypted with a different password. You can delete it and upload a fresh copy from this device, or cancel and try a different password.</string>
     <string name="reset_backup_confirm">Delete &amp; Start Over</string>
-    <string name="yandex_login_title">Sign in to Yandex</string>
+    <string name="yandex_sign_in_failed">Yandex sign-in failed</string>
     <string name="google_sign_in_failed">Google sign-in failed: %s</string>
     <string name="google_drive_access_denied">Google Drive access was not granted</string>
     <string name="reset_backup_success">Old backup deleted — uploaded a fresh copy</string>

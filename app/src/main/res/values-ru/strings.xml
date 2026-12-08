@@ -141,7 +141,7 @@
     <string name="reset_backup_title">Забыли пароль резервной копии?</string>
     <string name="reset_backup_text">Резервная копия в облаке зашифрована другим паролем. Вы можете удалить её и загрузить новую копию с этого устройства, либо отменить и попробовать другой пароль.</string>
     <string name="reset_backup_confirm">Удалить и начать заново</string>
-    <string name="yandex_login_title">Вход в Яндекс</string>
+    <string name="yandex_sign_in_failed">Ошибка входа в Яндекс</string>
     <string name="google_sign_in_failed">Ошибка входа в Google: %s</string>
     <string name="google_drive_access_denied">Доступ к Google Диску не предоставлен</string>
     <string name="reset_backup_success">Старая резервная копия удалена — загружена новая</string>

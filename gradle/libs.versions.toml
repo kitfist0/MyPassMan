@@ -47,6 +47,7 @@ runner = "1.7.0"
 sqlcipherAndroid = "4.20.0"
 turbine = "1.2.1"
 workRuntime = "2.12.0"
+yandexAuthSdk = "3.1.5"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
@@ -108,6 +109,7 @@ retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = 
 sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipherAndroid" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
+yandex-authsdk = { group = "com.yandex.android", name = "authsdk", version.ref = "yandexAuthSdk" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
