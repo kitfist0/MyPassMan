@@ -772,7 +772,7 @@ private fun SyncSettingsCard(
                 Text(
                     text =
                         if (isSyncEnabled) {
-                            state.syncAccountEmail.orEmpty()
+                            providerLabel
                         } else {
                             stringResource(R.string.settings_cloud_sync)
                         },

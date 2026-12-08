@@ -350,14 +350,6 @@ class GoogleSyncManagerTest {
             assertEquals(GoogleDriveAuthResult.Authorized(TOKEN), manager.authorize())
         }
 
-    @Test
-    fun getAccountEmail_delegatesToApiClient() =
-        runTest {
-            coEvery { apiClient.getAccountEmail(TOKEN) } returns "user@example.com"
-
-            assertEquals("user@example.com", manager.getAccountEmail(TOKEN))
-        }
-
     private companion object {
         const val TOKEN = "token"
         const val FILE_ID = "file-id"

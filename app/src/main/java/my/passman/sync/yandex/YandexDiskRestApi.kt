@@ -43,11 +43,6 @@ data class DiskFileMeta(
 )
 
 @Keep
-data class YandexAccountInfo(
-    @SerializedName("default_email") val defaultEmail: String? = null,
-)
-
-@Keep
 data class CustomPropertiesUpdate(
     @SerializedName("custom_properties") val customProperties: Map<String, String>,
 )
@@ -71,11 +66,6 @@ interface YandexDiskRestApi {
     companion object {
         const val BASE_URL = "https://cloud-api.yandex.net/v1/disk/"
     }
-
-    @GET("https://login.yandex.ru/info?format=json")
-    suspend fun getAccountInfo(
-        @Header("Authorization") token: String,
-    ): Response<YandexAccountInfo>
 
     // Without overwrite=true Yandex answers 409 when the file already exists.
     @GET("resources/upload")

@@ -49,36 +49,6 @@ class YandexDiskApiClientTest {
     private fun epochMillis(iso: String) = OffsetDateTime.parse(iso).toInstant().toEpochMilli()
 
     @Nested
-    inner class AccountEmail {
-        @Test
-        fun returnsDefaultEmailWithOAuthHeader() =
-            runTest {
-                coEvery { api.getAccountInfo(AUTH) } returns
-                    Response.success(YandexAccountInfo(defaultEmail = "user@yandex.ru"))
-
-                assertEquals("user@yandex.ru", client.getAccountEmail(TOKEN))
-            }
-
-        @Test
-        fun missingEmail_throws() =
-            runTest {
-                coEvery { api.getAccountInfo(AUTH) } returns Response.success(YandexAccountInfo())
-
-                val error = assertThrows<IllegalStateException> { client.getAccountEmail(TOKEN) }
-
-                assertEquals("Yandex ID did not return an account email", error.message)
-            }
-
-        @Test
-        fun rejectedToken_throwsUnauthorized() =
-            runTest {
-                coEvery { api.getAccountInfo(AUTH) } returns errorResponse(401)
-
-                assertThrows<YandexUnauthorizedException> { client.getAccountEmail(TOKEN) }
-            }
-    }
-
-    @Nested
     inner class FindBackupFile {
         @Test
         fun returnsPathAndModifiedTimestamp() =

@@ -22,7 +22,6 @@ import my.passman.sync.google.GoogleSyncManager
 import my.passman.sync.yandex.YandexAuthManager
 import my.passman.sync.yandex.YandexAuthResult
 import my.passman.sync.yandex.YandexSyncManager
-import my.passman.sync.yandex.YandexUnauthorizedException
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.textOf
@@ -64,7 +63,6 @@ class SettingsViewModel @Inject constructor(
 
     private data class SyncSettings(
         val provider: SyncProvider,
-        val accountEmail: String?,
         val lastSyncedAt: Long?,
     )
 
@@ -83,9 +81,8 @@ class SettingsViewModel @Inject constructor(
     private val syncSettings: Flow<SyncSettings> =
         combine(
             settingsRepository.syncProvider,
-            settingsRepository.syncAccountEmail,
             settingsRepository.lastSyncedAt,
-        ) { provider, accountEmail, lastSyncedAt -> SyncSettings(provider, accountEmail, lastSyncedAt) }
+        ) { provider, lastSyncedAt -> SyncSettings(provider, lastSyncedAt) }
 
     private val appearanceSettings: Flow<AppearanceSettings> =
         combine(
@@ -130,7 +127,6 @@ class SettingsViewModel @Inject constructor(
                 showResetBackupDialog = dialogState.showResetBackupDialog,
                 backupMode = dialogState.backupMode,
                 syncProvider = sync.provider,
-                syncAccountEmail = sync.accountEmail,
                 lastSyncedAt = sync.lastSyncedAt,
             )
         }.stateIn(
@@ -330,7 +326,6 @@ class SettingsViewModel @Inject constructor(
     fun dismissSyncPassphraseDialog() {
         _dialogState.update { it.copy(showSyncPassphraseDialog = false) }
         pendingSyncProvider = SyncProvider.NONE
-        pendingSyncAccountEmail = null
     }
 
     fun dismissYandexLoginDialog() {
@@ -341,7 +336,6 @@ class SettingsViewModel @Inject constructor(
     private var isSettingUpSync = false
     private var isSelectingAccount = false
     private var pendingSyncProvider: SyncProvider = SyncProvider.NONE
-    private var pendingSyncAccountEmail: String? = null
 
     /**
      * Called after the user picks a provider from the sync provider dialog. The account (Google
@@ -355,7 +349,6 @@ class SettingsViewModel @Inject constructor(
             disableSync()
         } else {
             pendingSyncProvider = provider
-            pendingSyncAccountEmail = null
             isSelectingAccount = true
             viewModelScope.launch { requestAccount(provider) }
         }
@@ -365,7 +358,7 @@ class SettingsViewModel @Inject constructor(
         when (provider) {
             SyncProvider.GOOGLE_DRIVE ->
                 when (val result = googleSyncManager.authorize()) {
-                    is GoogleDriveAuthResult.Authorized -> onGoogleAccountAuthorized(result.accessToken)
+                    is GoogleDriveAuthResult.Authorized -> onAccountSelected()
                     is GoogleDriveAuthResult.ConsentRequired ->
                         _events.send(SettingsEvent.RequestDriveConsent(result.pendingIntent))
                     is GoogleDriveAuthResult.Failed -> {
@@ -375,8 +368,8 @@ class SettingsViewModel @Inject constructor(
                 }
 
             SyncProvider.YANDEX_DISK ->
-                when (val result = yandexAuthManager.authorize()) {
-                    is YandexAuthResult.Authorized -> onYandexAccountAuthorized(result.accessToken)
+                when (yandexAuthManager.authorize()) {
+                    is YandexAuthResult.Authorized -> onAccountSelected()
                     YandexAuthResult.LoginRequired -> _dialogState.update { it.copy(showYandexLoginDialog = true) }
                 }
 
@@ -384,28 +377,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun onGoogleAccountAuthorized(accessToken: String) {
-        try {
-            onAccountSelected(googleSyncManager.getAccountEmail(accessToken))
-        } catch (e: Exception) {
-            abortAccountSelection()
-            eventBus.send(AppEvent.ShowToast(textOf(R.string.google_sign_in_failed, e.message.toString())))
-        }
-    }
-
-    private suspend fun onYandexAccountAuthorized(accessToken: String) {
-        try {
-            onAccountSelected(yandexSyncManager.getAccountEmail(accessToken))
-        } catch (_: YandexUnauthorizedException) {
-            _dialogState.update { it.copy(showYandexLoginDialog = true) }
-        } catch (e: Exception) {
-            abortAccountSelection()
-            eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_error, e.message.toString())))
-        }
-    }
-
-    private fun onAccountSelected(email: String) {
-        pendingSyncAccountEmail = email
+    private fun onAccountSelected() {
         isSelectingAccount = false
         _dialogState.update { it.copy(showSyncPassphraseDialog = true) }
     }
@@ -413,17 +385,15 @@ class SettingsViewModel @Inject constructor(
     private fun abortAccountSelection() {
         isSelectingAccount = false
         pendingSyncProvider = SyncProvider.NONE
-        pendingSyncAccountEmail = null
     }
 
     /** Called once the local backup encryption passphrase has been entered. */
     fun enableSync(passphrase: String) {
         val provider = pendingSyncProvider
-        val accountEmail = pendingSyncAccountEmail ?: return
         _dialogState.update { it.copy(showSyncPassphraseDialog = false) }
         viewModelScope.launch {
             settingsRepository.setSyncPassphrase(passphrase)
-            settingsRepository.setSyncAccount(provider, accountEmail)
+            settingsRepository.setSyncProvider(provider)
             syncScheduler.enablePeriodicSync()
             isSettingUpSync = true
             runSync()
@@ -452,7 +422,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             yandexAuthManager.saveToken(accessToken)
             if (isSelectingAccount) {
-                onYandexAccountAuthorized(accessToken)
+                onAccountSelected()
             } else {
                 runSync()
             }
@@ -499,7 +469,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             if (isSelectingAccount) {
                 if (granted) {
-                    requestAccount(pendingSyncProvider)
+                    onAccountSelected()
                 } else {
                     abortAccountSelection()
                     eventBus.send(AppEvent.ShowToast(textOf(R.string.google_drive_access_denied)))

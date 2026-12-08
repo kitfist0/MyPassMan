@@ -66,10 +66,6 @@ class SettingsRepository @Inject constructor(
                 } ?: SyncProvider.NONE
             }
 
-    val syncAccountEmail: Flow<String?> =
-        dataStore.data
-            .map { preferences -> preferences[SYNC_ACCOUNT_EMAIL] }
-
     val lastSyncedAt: Flow<Long?> =
         dataStore.data
             .map { preferences -> preferences[LAST_SYNCED_AT] }
@@ -82,13 +78,9 @@ class SettingsRepository @Inject constructor(
         dataStore.data
             .map { preferences -> preferences[LAST_SYNCED_CONTENT_TIMESTAMP] }
 
-    suspend fun setSyncAccount(
-        provider: SyncProvider,
-        email: String,
-    ) {
+    suspend fun setSyncProvider(provider: SyncProvider) {
         dataStore.edit { preferences ->
             preferences[SYNC_PROVIDER] = provider.name
-            preferences[SYNC_ACCOUNT_EMAIL] = email
         }
     }
 
@@ -134,7 +126,6 @@ class SettingsRepository @Inject constructor(
         DeviceBoundCipher.clearKey()
         dataStore.edit { preferences ->
             preferences.remove(SYNC_PROVIDER)
-            preferences.remove(SYNC_ACCOUNT_EMAIL)
             preferences.remove(SYNC_PASSPHRASE)
             preferences.remove(YANDEX_ACCESS_TOKEN)
             preferences.remove(LAST_SYNCED_AT)
@@ -227,7 +218,6 @@ class SettingsRepository @Inject constructor(
         val HAS_SHOWN_LONG_PRESS_HINT = booleanPreferencesKey("has_shown_long_press_hint")
         val HAS_SHOWN_PIN_HINT = booleanPreferencesKey("has_shown_pin_hint")
         val SYNC_PROVIDER = stringPreferencesKey("sync_provider")
-        val SYNC_ACCOUNT_EMAIL = stringPreferencesKey("sync_account_email")
         val SYNC_PASSPHRASE = stringPreferencesKey("sync_passphrase")
         val YANDEX_ACCESS_TOKEN = stringPreferencesKey("yandex_access_token")
         val LAST_SYNCED_AT = longPreferencesKey("last_synced_at")

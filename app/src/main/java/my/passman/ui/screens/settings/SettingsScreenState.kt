@@ -22,7 +22,6 @@ data class SettingsScreenState(
     val showResetBackupDialog: Boolean = false,
     val backupMode: BackupMode? = null,
     val syncProvider: SyncProvider = SyncProvider.NONE,
-    val syncAccountEmail: String? = null,
     val lastSyncedAt: Long? = null,
 )
 

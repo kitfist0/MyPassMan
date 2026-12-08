@@ -33,8 +33,7 @@ class YandexAuthManager @Inject constructor(
         "https://oauth.yandex.ru/authorize" +
             "?response_type=token" +
             "&client_id=${Uri.encode(BuildConfig.YANDEX_CLIENT_ID)}" +
-            "&redirect_uri=${Uri.encode(BuildConfig.YANDEX_REDIRECT_URI)}" +
-            "&scope=${Uri.encode("cloud_api:disk.app_folder login:email")}"
+            "&redirect_uri=${Uri.encode(BuildConfig.YANDEX_REDIRECT_URI)}"
 
     val redirectUri: String = BuildConfig.YANDEX_REDIRECT_URI
 
