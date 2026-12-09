@@ -6,6 +6,7 @@ import my.passman.data.SyncProvider
 import my.passman.data.VaultChangeTracker
 import my.passman.sync.SyncResult
 import my.passman.util.BackupManager
+import my.passman.util.runSuspendCatching
 import javax.crypto.BadPaddingException
 import javax.inject.Inject
 
@@ -39,16 +40,19 @@ class GoogleSyncManager @Inject constructor(
         if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return SyncResult.Disabled
         val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
 
+        // runSuspendCatching, not runCatching: the latter would turn coroutine cancellation
+        // into SyncResult.Failed. The passphrase is wiped in `finally` (not `.also`) so it
+        // is cleared even when cancellation propagates out of this block.
         return try {
-            when (val authResult = driveAuthManager.authorize()) {
-                is GoogleDriveAuthResult.Authorized -> performSync(authResult.accessToken, passphrase)
-                is GoogleDriveAuthResult.ConsentRequired -> SyncResult.ConsentRequired(authResult.pendingIntent)
-                is GoogleDriveAuthResult.Failed -> SyncResult.Failed(authResult.message)
+            runSuspendCatching {
+                when (val authResult = driveAuthManager.authorize()) {
+                    is GoogleDriveAuthResult.Authorized -> performSync(authResult.accessToken, passphrase)
+                    is GoogleDriveAuthResult.ConsentRequired -> SyncResult.ConsentRequired(authResult.pendingIntent)
+                    is GoogleDriveAuthResult.Failed -> SyncResult.Failed(authResult.message)
+                }
+            }.getOrElse { e ->
+                if (e is BadPaddingException) SyncResult.InvalidPassphrase else SyncResult.Failed(e.message)
             }
-        } catch (_: BadPaddingException) {
-            SyncResult.InvalidPassphrase
-        } catch (e: Exception) {
-            SyncResult.Failed(e.message)
         } finally {
             passphrase.fill('\u0000')
         }
@@ -63,22 +67,25 @@ class GoogleSyncManager @Inject constructor(
         if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return SyncResult.Disabled
         val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
 
+        // runSuspendCatching, not runCatching: the latter would turn coroutine cancellation
+        // into SyncResult.Failed. The passphrase is wiped in `finally` (not `.also`) so it
+        // is cleared even when cancellation propagates out of this block.
         return try {
-            when (val authResult = driveAuthManager.authorize()) {
-                is GoogleDriveAuthResult.Authorized -> {
-                    val accessToken = authResult.accessToken
-                    driveApiClient.findBackupFile(accessToken)?.let { remoteFile ->
-                        driveApiClient.deleteBackup(accessToken, remoteFile.id)
+            runSuspendCatching {
+                when (val authResult = driveAuthManager.authorize()) {
+                    is GoogleDriveAuthResult.Authorized -> {
+                        val accessToken = authResult.accessToken
+                        driveApiClient.findBackupFile(accessToken)?.let { remoteFile ->
+                            driveApiClient.deleteBackup(accessToken, remoteFile.id)
+                        }
+                        val localChangedAt = changeTracker.changedAt()
+                        uploadLocal(accessToken, null, localChangedAt, passphrase)
+                        SyncResult.Uploaded
                     }
-                    val localChangedAt = changeTracker.changedAt()
-                    uploadLocal(accessToken, null, localChangedAt, passphrase)
-                    SyncResult.Uploaded
+                    is GoogleDriveAuthResult.ConsentRequired -> SyncResult.ConsentRequired(authResult.pendingIntent)
+                    is GoogleDriveAuthResult.Failed -> SyncResult.Failed(authResult.message)
                 }
-                is GoogleDriveAuthResult.ConsentRequired -> SyncResult.ConsentRequired(authResult.pendingIntent)
-                is GoogleDriveAuthResult.Failed -> SyncResult.Failed(authResult.message)
-            }
-        } catch (e: Exception) {
-            SyncResult.Failed(e.message)
+            }.getOrElse { e -> SyncResult.Failed(e.message) }
         } finally {
             passphrase.fill('\u0000')
         }

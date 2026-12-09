@@ -29,6 +29,7 @@ import my.passman.ui.AppEventBus
 import my.passman.ui.textOf
 import my.passman.util.BackupManager
 import my.passman.util.BiometricAvailability
+import my.passman.util.runSuspendCatching
 import java.io.InputStream
 import java.io.OutputStream
 import javax.crypto.BadPaddingException
@@ -224,21 +225,25 @@ class SettingsViewModel @Inject constructor(
 
     fun onImportFileSelected(inputStream: InputStream) {
         viewModelScope.launch {
-            try {
-                pendingImportData = inputStream.use { it.readBytes() }
-                _dialogState.update {
-                    it.copy(
-                        showBackupPasswordDialog = true,
-                        backupMode = BackupMode.IMPORT,
-                    )
-                }
-            } catch (e: Exception) {
-                eventBus.send(AppEvent.ShowToast(textOf(R.string.read_file_error, e.message.toString())))
-            }
+            runCatching { inputStream.use { it.readBytes() } }.fold(
+                onSuccess = { data ->
+                    pendingImportData = data
+                    _dialogState.update {
+                        it.copy(
+                            showBackupPasswordDialog = true,
+                            backupMode = BackupMode.IMPORT,
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    eventBus.send(AppEvent.ShowToast(textOf(R.string.read_file_error, e.message.toString())))
+                },
+            )
         }
     }
 
     fun onBackupPasswordEntered(password: String) {
+        clearPendingPassword()
         pendingPassword = password.toCharArray()
         val mode = _dialogState.value.backupMode
         _dialogState.update { it.copy(showBackupPasswordDialog = false, backupMode = null) }
@@ -254,31 +259,47 @@ class SettingsViewModel @Inject constructor(
 
     fun executeExport(outputStream: OutputStream) {
         viewModelScope.launch {
-            try {
-                backupManager.exportDatabase(outputStream, pendingPassword)
-                eventBus.send(AppEvent.ShowToast(textOf(R.string.export_success)))
-            } catch (e: Exception) {
-                eventBus.send(AppEvent.ShowToast(textOf(R.string.export_error, e.message.toString())))
-            } finally {
-                pendingPassword = charArrayOf()
-            }
+            // `finally`, not code after the call: the password must be wiped even if the
+            // coroutine is cancelled mid-backup (runSuspendCatching rethrows cancellation).
+            val result =
+                try {
+                    runSuspendCatching { backupManager.exportDatabase(outputStream, pendingPassword) }
+                } finally {
+                    clearPendingPassword()
+                }
+            result.fold(
+                onSuccess = { eventBus.send(AppEvent.ShowToast(textOf(R.string.export_success))) },
+                onFailure = { e ->
+                    eventBus.send(AppEvent.ShowToast(textOf(R.string.export_error, e.message.toString())))
+                },
+            )
         }
     }
 
     private fun executeImport() {
         val data = pendingImportData ?: return
         viewModelScope.launch {
-            try {
-                backupManager.importDatabase(data, pendingPassword)
-                eventBus.send(AppEvent.ShowToast(textOf(R.string.import_success)))
-            } catch (_: BadPaddingException) {
-                eventBus.send(AppEvent.ShowToast(textOf(R.string.import_error_wrong_password)))
-            } catch (e: Exception) {
-                eventBus.send(AppEvent.ShowToast(textOf(R.string.import_error, e.message.toString())))
-            } finally {
-                pendingPassword = charArrayOf()
-                pendingImportData = null
-            }
+            // `finally`, not code after the call: the password must be wiped even if the
+            // coroutine is cancelled mid-backup (runSuspendCatching rethrows cancellation).
+            val result =
+                try {
+                    runSuspendCatching { backupManager.importDatabase(data, pendingPassword) }
+                } finally {
+                    clearPendingPassword()
+                    pendingImportData = null
+                }
+            result.fold(
+                onSuccess = { eventBus.send(AppEvent.ShowToast(textOf(R.string.import_success))) },
+                onFailure = { e ->
+                    val message =
+                        if (e is BadPaddingException) {
+                            textOf(R.string.import_error_wrong_password)
+                        } else {
+                            textOf(R.string.import_error, e.message.toString())
+                        }
+                    eventBus.send(AppEvent.ShowToast(message))
+                },
+            )
         }
     }
 
@@ -320,6 +341,15 @@ class SettingsViewModel @Inject constructor(
 
     fun dismissBackupPasswordDialog() {
         _dialogState.update { it.copy(showBackupPasswordDialog = false, backupMode = null) }
+        clearPendingPassword()
+    }
+
+    /**
+     * Wipes the backup password from memory. Reassigning `charArrayOf()` alone only drops
+     * the reference and leaves the old characters readable until GC — always go through here.
+     */
+    private fun clearPendingPassword() {
+        pendingPassword.fill('\u0000')
         pendingPassword = charArrayOf()
     }
 
@@ -388,7 +418,7 @@ class SettingsViewModel @Inject constructor(
         if (provider == SyncProvider.NONE || !settingsRepository.syncAccountEmail.first().isNullOrBlank()) return
 
         val email =
-            try {
+            runSuspendCatching {
                 when (provider) {
                     SyncProvider.GOOGLE_DRIVE ->
                         when (val result = googleSyncManager.authorize()) {
@@ -404,31 +434,19 @@ class SettingsViewModel @Inject constructor(
 
                     SyncProvider.NONE -> null
                 }
-            } catch (_: Exception) {
-                null
-            }
+            }.getOrNull()
         if (!email.isNullOrBlank()) {
             settingsRepository.setSyncAccountEmail(provider, email)
         }
     }
 
     private suspend fun onGoogleAccountAuthorized(accessToken: String) {
-        val email =
-            try {
-                googleSyncManager.getAccountEmail(accessToken)
-            } catch (_: Exception) {
-                null
-            }
+        val email = runSuspendCatching { googleSyncManager.getAccountEmail(accessToken) }.getOrNull()
         onAccountSelected(email)
     }
 
     private suspend fun onYandexAccountAuthorized(accessToken: String) {
-        val email =
-            try {
-                yandexSyncManager.getAccountEmail(accessToken)
-            } catch (_: Exception) {
-                null
-            }
+        val email = runSuspendCatching { yandexSyncManager.getAccountEmail(accessToken) }.getOrNull()
         onAccountSelected(email)
     }
 

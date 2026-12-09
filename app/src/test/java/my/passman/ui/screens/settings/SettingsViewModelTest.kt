@@ -278,6 +278,14 @@ class SettingsViewModelTest {
             runTest {
                 val vm = viewModel()
 
+                val passed = mutableListOf<CharArray>()
+                // The ViewModel zeroes the password array after use, and mockk keeps a reference
+                // to it, so `coVerify(..., "pw".toCharArray())` would see '\u0000's. Record a
+                // copy at call time instead.
+                val seen = mutableListOf<String>()
+                coEvery { backupManager.exportDatabase(any(), capture(passed)) } answers {
+                    seen += String(secondArg<CharArray>())
+                }
                 vm.onExportClick()
                 advanceUntilIdle()
                 assertTrue(vm.state.showBackupPasswordDialog)
@@ -293,14 +301,23 @@ class SettingsViewModelTest {
                 vm.executeExport(output)
                 advanceUntilIdle()
 
-                coVerify { backupManager.exportDatabase(output, "pw".toCharArray()) }
+                coVerify { backupManager.exportDatabase(output, any()) }
+                assertEquals(listOf("pw"), seen)
+                assertTrue(passed.single().all { it == '\u0000' })
                 assertEquals(toast(R.string.export_success), toasts())
             }
 
         @Test
         fun export_failure_showsErrorAndForgetsPassword() =
             runTest {
-                coEvery { backupManager.exportDatabase(any(), any()) } throws IOException("disk full")
+                // The ViewModel zeroes the password array after use, and mockk keeps a reference
+                // to it, so `coVerify(..., "pw".toCharArray())` would see '\u0000's. Record a
+                // copy at call time instead.
+                val seen = mutableListOf<String>()
+                coEvery { backupManager.exportDatabase(any(), any()) } answers {
+                    seen += String(secondArg<CharArray>())
+                    throw IOException("disk full")
+                }
                 val vm = viewModel()
                 vm.onExportClick()
                 vm.onBackupPasswordEntered("pw")
@@ -312,8 +329,7 @@ class SettingsViewModelTest {
 
                 vm.executeExport(ByteArrayOutputStream())
                 advanceUntilIdle()
-                coVerify(exactly = 1) { backupManager.exportDatabase(any(), "pw".toCharArray()) }
-                coVerify(exactly = 1) { backupManager.exportDatabase(any(), CharArray(0)) }
+                assertEquals(listOf("pw", ""), seen)
             }
 
         @Test
@@ -365,11 +381,21 @@ class SettingsViewModelTest {
         @Test
         fun import_readsFileAsksPasswordAndRestores() =
             runTest {
+                val passed = mutableListOf<CharArray>()
+                // The ViewModel zeroes the password array after use, and mockk keeps a reference
+                // to it, so `coVerify(..., "pw".toCharArray())` would see '\u0000's. Record a
+                // copy at call time instead.
+                val seen = mutableListOf<String>()
+                coEvery { backupManager.importDatabase(any<ByteArray>(), capture(passed)) } answers {
+                    seen += String(secondArg<CharArray>())
+                }
                 val vm = viewModel()
 
                 importWithPassword(vm)
 
-                coVerify { backupManager.importDatabase(byteArrayOf(1, 2, 3), "pw".toCharArray()) }
+                coVerify { backupManager.importDatabase(byteArrayOf(1, 2, 3), any()) }
+                assertEquals(listOf("pw"), seen)
+                assertTrue(passed.single().all { it == '\u0000' })
                 assertEquals(toast(R.string.import_success), toasts())
             }
 

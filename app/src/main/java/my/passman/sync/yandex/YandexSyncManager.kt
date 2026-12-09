@@ -6,6 +6,7 @@ import my.passman.data.SyncProvider
 import my.passman.data.VaultChangeTracker
 import my.passman.sync.SyncResult
 import my.passman.util.BackupManager
+import my.passman.util.runSuspendCatching
 import javax.crypto.BadPaddingException
 import javax.inject.Inject
 
@@ -27,17 +28,22 @@ class YandexSyncManager @Inject constructor(
         if (settingsRepository.syncProvider.first() != SyncProvider.YANDEX_DISK) return SyncResult.Disabled
         val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
 
+        // runSuspendCatching, not runCatching: the latter would turn coroutine cancellation
+        // into SyncResult.Failed. The passphrase is wiped in `finally` (not `.also`) so it
+        // is cleared even when cancellation propagates out of this block.
         return try {
-            when (val authResult = yandexAuthManager.authorize()) {
-                is YandexAuthResult.Authorized -> performSync(authResult.accessToken, passphrase)
-                YandexAuthResult.LoginRequired -> SyncResult.LoginRequired
+            runSuspendCatching {
+                when (val authResult = yandexAuthManager.authorize()) {
+                    is YandexAuthResult.Authorized -> performSync(authResult.accessToken, passphrase)
+                    YandexAuthResult.LoginRequired -> SyncResult.LoginRequired
+                }
+            }.getOrElse { e ->
+                when (e) {
+                    is BadPaddingException -> SyncResult.InvalidPassphrase
+                    is YandexUnauthorizedException -> SyncResult.LoginRequired
+                    else -> SyncResult.Failed(e.message)
+                }
             }
-        } catch (_: BadPaddingException) {
-            SyncResult.InvalidPassphrase
-        } catch (_: YandexUnauthorizedException) {
-            SyncResult.LoginRequired
-        } catch (e: Exception) {
-            SyncResult.Failed(e.message)
         } finally {
             passphrase.fill('\u0000')
         }
@@ -52,23 +58,26 @@ class YandexSyncManager @Inject constructor(
         if (settingsRepository.syncProvider.first() != SyncProvider.YANDEX_DISK) return SyncResult.Disabled
         val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
 
+        // runSuspendCatching, not runCatching: the latter would turn coroutine cancellation
+        // into SyncResult.Failed. The passphrase is wiped in `finally` (not `.also`) so it
+        // is cleared even when cancellation propagates out of this block.
         return try {
-            when (val authResult = yandexAuthManager.authorize()) {
-                is YandexAuthResult.Authorized -> {
-                    val accessToken = authResult.accessToken
-                    if (yandexDiskApiClient.findBackupFile(accessToken) != null) {
-                        yandexDiskApiClient.deleteBackup(accessToken)
+            runSuspendCatching {
+                when (val authResult = yandexAuthManager.authorize()) {
+                    is YandexAuthResult.Authorized -> {
+                        val accessToken = authResult.accessToken
+                        if (yandexDiskApiClient.findBackupFile(accessToken) != null) {
+                            yandexDiskApiClient.deleteBackup(accessToken)
+                        }
+                        val localChangedAt = changeTracker.changedAt()
+                        uploadLocal(accessToken, localChangedAt, passphrase)
+                        SyncResult.Uploaded
                     }
-                    val localChangedAt = changeTracker.changedAt()
-                    uploadLocal(accessToken, localChangedAt, passphrase)
-                    SyncResult.Uploaded
+                    YandexAuthResult.LoginRequired -> SyncResult.LoginRequired
                 }
-                YandexAuthResult.LoginRequired -> SyncResult.LoginRequired
+            }.getOrElse { e ->
+                if (e is YandexUnauthorizedException) SyncResult.LoginRequired else SyncResult.Failed(e.message)
             }
-        } catch (_: YandexUnauthorizedException) {
-            SyncResult.LoginRequired
-        } catch (e: Exception) {
-            SyncResult.Failed(e.message)
         } finally {
             passphrase.fill('\u0000')
         }
