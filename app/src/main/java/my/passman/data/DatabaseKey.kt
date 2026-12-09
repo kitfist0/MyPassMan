@@ -25,12 +25,15 @@ class DatabaseKey private constructor(
         fun load(context: Context): DatabaseKey? {
             val file = keyFile(context)
             if (!file.baseFile.exists()) return null
-            return try {
+            return runCatching {
                 DeviceBoundCipher
                     .decrypt(file.readFully(), DeviceBoundCipher.DATABASE_KEY_ALIAS)
                     .takeIf { it.size == KEY_LENGTH_BYTE }
                     ?.let(::DatabaseKey)
-            } catch (_: Exception) {
+            }.getOrElse { e ->
+                // A JVM Error (OOM, class init / linkage failure) says nothing about the
+                // key: rethrow it, since a null here makes the caller wipe the database.
+                if (e !is Exception) throw e
                 // The Keystore key is gone (e.g. lock screen reset on some OEMs) or the
                 // file is corrupt — either way the old key is unrecoverable.
                 null

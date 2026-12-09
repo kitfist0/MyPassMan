@@ -238,11 +238,9 @@ fun SettingsScreen(
     if (state.showAboutDialog) {
         val packageInfo =
             remember {
-                try {
+                runCatching {
                     activity.packageManager.getPackageInfo(activity.packageName, 0)
-                } catch (_: Exception) {
-                    null
-                }
+                }.getOrNull()
             }
         val versionName = packageInfo?.versionName ?: "Unknown"
         val uriHandler = LocalUriHandler.current
@@ -647,38 +645,39 @@ private fun GeneralSettingsCard(
                 leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Label) },
                 modifier = Modifier.clickable { onManageTags() },
             )
-            
+
             // Autofill Service
-            val isAutofillEnabled = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                val autofillManager = activity.getSystemService(android.view.autofill.AutofillManager::class.java)
-                autofillManager?.isAutofillSupported == true && autofillManager.hasEnabledAutofillServices()
-            } else {
-                false
-            }
-            
+            val isAutofillEnabled =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    val autofillManager = activity.getSystemService(android.view.autofill.AutofillManager::class.java)
+                    autofillManager?.isAutofillSupported == true && autofillManager.hasEnabledAutofillServices()
+                } else {
+                    false
+                }
+
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_autofill)) },
                 leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Input) },
                 trailingContent = {
                     Switch(
                         checked = isAutofillEnabled,
-                        onCheckedChange = null // Click is handled by the ListItem
+                        onCheckedChange = null, // Click is handled by the ListItem
                     )
                 },
-                modifier = Modifier.clickable { 
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).apply {
-                            data = android.net.Uri.parse("package:${activity.packageName}")
+                modifier =
+                    Modifier.clickable {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            val intent =
+                                android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).apply {
+                                    data = android.net.Uri.parse("package:${activity.packageName}")
+                                }
+                            runCatching { activity.startActivity(intent) }.onFailure {
+                                // Fallback to general autofill settings if ACTION_REQUEST_SET_AUTOFILL_SERVICE is not supported
+                                val fallbackIntent = android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
+                                activity.startActivity(fallbackIntent)
+                            }
                         }
-                        try {
-                            activity.startActivity(intent)
-                        } catch (_: Exception) {
-                            // Fallback to general autofill settings if ACTION_REQUEST_SET_AUTOFILL_SERVICE is not supported
-                            val fallbackIntent = android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
-                            activity.startActivity(fallbackIntent)
-                        }
-                    }
-                },
+                    },
             )
         }
     }

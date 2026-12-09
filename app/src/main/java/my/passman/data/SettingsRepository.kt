@@ -118,11 +118,7 @@ class SettingsRepository @Inject constructor(
             dataStore.data
                 .map { it[YANDEX_ACCESS_TOKEN] }
                 .first() ?: return null
-        return try {
-            DeviceBoundCipher.decryptFromString(encrypted)
-        } catch (_: Exception) {
-            null
-        }
+        return runCatching { DeviceBoundCipher.decryptFromString(encrypted) }.getOrNull()
     }
 
     suspend fun setSyncPassphrase(passphrase: String) {
@@ -136,9 +132,9 @@ class SettingsRepository @Inject constructor(
             dataStore.data
                 .map { it[SYNC_PASSPHRASE] }
                 .first() ?: return null
-        return try {
+        return runCatching {
             DeviceBoundCipher.decryptFromString(encrypted).toCharArray()
-        } catch (_: Exception) {
+        }.getOrElse {
             // The Keystore key is device-local and never backed up; if this value was
             // restored from a backup onto a new device/install, the key won't exist.
             null

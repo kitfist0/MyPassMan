@@ -95,11 +95,9 @@ class YandexDiskApiClient @Inject constructor(
 
     private fun parseIsoTimestamp(iso: String?): Long? {
         if (iso == null) return null
-        return try {
+        return runCatching {
             SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(iso)?.time
-        } catch (_: Exception) {
-            null
-        }
+        }.getOrNull()
     }
 
     private companion object {
