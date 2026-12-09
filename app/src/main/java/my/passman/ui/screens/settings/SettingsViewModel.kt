@@ -62,6 +62,7 @@ class SettingsViewModel @Inject constructor(
 
     private data class SyncSettings(
         val provider: SyncProvider,
+        val accountEmail: String?,
         val lastSyncedAt: Long?,
     )
 
@@ -80,8 +81,9 @@ class SettingsViewModel @Inject constructor(
     private val syncSettings: Flow<SyncSettings> =
         combine(
             settingsRepository.syncProvider,
+            settingsRepository.syncAccountEmail,
             settingsRepository.lastSyncedAt,
-        ) { provider, lastSyncedAt -> SyncSettings(provider, lastSyncedAt) }
+        ) { provider, accountEmail, lastSyncedAt -> SyncSettings(provider, accountEmail, lastSyncedAt) }
 
     private val appearanceSettings: Flow<AppearanceSettings> =
         combine(
@@ -125,6 +127,7 @@ class SettingsViewModel @Inject constructor(
                 showResetBackupDialog = dialogState.showResetBackupDialog,
                 backupMode = dialogState.backupMode,
                 syncProvider = sync.provider,
+                syncAccountEmail = sync.accountEmail,
                 lastSyncedAt = sync.lastSyncedAt,
             )
         }.stateIn(
@@ -132,6 +135,10 @@ class SettingsViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(5000),
             SettingsScreenState(),
         )
+
+    init {
+        viewModelScope.launch { loadSyncAccountEmail() }
+    }
 
     private data class DialogState(
         val showSortDialog: Boolean = false,
@@ -327,11 +334,13 @@ class SettingsViewModel @Inject constructor(
     fun dismissSyncPassphraseDialog() {
         _dialogState.update { it.copy(showSyncPassphraseDialog = false) }
         pendingSyncProvider = SyncProvider.NONE
+        pendingSyncAccountEmail = null
     }
 
     private var isSettingUpSync = false
     private var isSelectingAccount = false
     private var pendingSyncProvider: SyncProvider = SyncProvider.NONE
+    private var pendingSyncAccountEmail: String? = null
 
     /**
      * Called after the user picks a provider from the sync provider dialog. The account (Google
@@ -345,6 +354,7 @@ class SettingsViewModel @Inject constructor(
             disableSync()
         } else {
             pendingSyncProvider = provider
+            pendingSyncAccountEmail = null
             isSelectingAccount = true
             viewModelScope.launch { requestAccount(provider) }
         }
@@ -354,7 +364,7 @@ class SettingsViewModel @Inject constructor(
         when (provider) {
             SyncProvider.GOOGLE_DRIVE ->
                 when (val result = googleSyncManager.authorize()) {
-                    is GoogleDriveAuthResult.Authorized -> onAccountSelected()
+                    is GoogleDriveAuthResult.Authorized -> onGoogleAccountAuthorized(result.accessToken)
                     is GoogleDriveAuthResult.ConsentRequired ->
                         _events.send(SettingsEvent.RequestDriveConsent(result.pendingIntent))
                     is GoogleDriveAuthResult.Failed -> {
@@ -364,8 +374,8 @@ class SettingsViewModel @Inject constructor(
                 }
 
             SyncProvider.YANDEX_DISK ->
-                when (yandexAuthManager.authorize()) {
-                    is YandexAuthResult.Authorized -> onAccountSelected()
+                when (val result = yandexAuthManager.authorize()) {
+                    is YandexAuthResult.Authorized -> onYandexAccountAuthorized(result.accessToken)
                     YandexAuthResult.LoginRequired -> _events.send(SettingsEvent.RequestYandexLogin(yandexAuthManager.loginIntent))
                 }
 
@@ -373,7 +383,57 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun onAccountSelected() {
+    private suspend fun loadSyncAccountEmail() {
+        val provider = settingsRepository.syncProvider.first()
+        if (provider == SyncProvider.NONE || !settingsRepository.syncAccountEmail.first().isNullOrBlank()) return
+
+        val email =
+            try {
+                when (provider) {
+                    SyncProvider.GOOGLE_DRIVE ->
+                        when (val result = googleSyncManager.authorize()) {
+                            is GoogleDriveAuthResult.Authorized -> googleSyncManager.getAccountEmail(result.accessToken)
+                            else -> null
+                        }
+
+                    SyncProvider.YANDEX_DISK ->
+                        when (val result = yandexAuthManager.authorize()) {
+                            is YandexAuthResult.Authorized -> yandexSyncManager.getAccountEmail(result.accessToken)
+                            YandexAuthResult.LoginRequired -> null
+                        }
+
+                    SyncProvider.NONE -> null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        if (!email.isNullOrBlank()) {
+            settingsRepository.setSyncAccountEmail(provider, email)
+        }
+    }
+
+    private suspend fun onGoogleAccountAuthorized(accessToken: String) {
+        val email =
+            try {
+                googleSyncManager.getAccountEmail(accessToken)
+            } catch (_: Exception) {
+                null
+            }
+        onAccountSelected(email)
+    }
+
+    private suspend fun onYandexAccountAuthorized(accessToken: String) {
+        val email =
+            try {
+                yandexSyncManager.getAccountEmail(accessToken)
+            } catch (_: Exception) {
+                null
+            }
+        onAccountSelected(email)
+    }
+
+    private fun onAccountSelected(email: String?) {
+        pendingSyncAccountEmail = email
         isSelectingAccount = false
         _dialogState.update { it.copy(showSyncPassphraseDialog = true) }
     }
@@ -381,15 +441,17 @@ class SettingsViewModel @Inject constructor(
     private fun abortAccountSelection() {
         isSelectingAccount = false
         pendingSyncProvider = SyncProvider.NONE
+        pendingSyncAccountEmail = null
     }
 
     /** Called once the local backup encryption passphrase has been entered. */
     fun enableSync(passphrase: String) {
         val provider = pendingSyncProvider
+        val accountEmail = pendingSyncAccountEmail
         _dialogState.update { it.copy(showSyncPassphraseDialog = false) }
         viewModelScope.launch {
             settingsRepository.setSyncPassphrase(passphrase)
-            settingsRepository.setSyncProvider(provider)
+            settingsRepository.setSyncAccount(provider, accountEmail)
             syncScheduler.enablePeriodicSync()
             isSettingUpSync = true
             runSync()
@@ -429,7 +491,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             yandexAuthManager.saveToken(accessToken)
             if (isSelectingAccount) {
-                onAccountSelected()
+                onYandexAccountAuthorized(accessToken)
             } else {
                 runSync()
             }
@@ -476,7 +538,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             if (isSelectingAccount) {
                 if (granted) {
-                    onAccountSelected()
+                    requestAccount(pendingSyncProvider)
                 } else {
                     abortAccountSelection()
                     eventBus.send(AppEvent.ShowToast(textOf(R.string.google_drive_access_denied)))

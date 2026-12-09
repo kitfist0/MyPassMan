@@ -21,6 +21,8 @@ class YandexSyncManager @Inject constructor(
     private val yandexAuthManager: YandexAuthManager,
     private val yandexDiskApiClient: YandexDiskApiClient,
 ) {
+    suspend fun getAccountEmail(accessToken: String): String? = yandexDiskApiClient.getAccountEmail(accessToken)
+
     suspend fun sync(): SyncResult {
         if (settingsRepository.syncProvider.first() != SyncProvider.YANDEX_DISK) return SyncResult.Disabled
         val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled

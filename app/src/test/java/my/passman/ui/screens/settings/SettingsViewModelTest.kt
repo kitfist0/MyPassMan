@@ -63,6 +63,7 @@ class SettingsViewModelTest {
     private val hasShownPinHint = MutableStateFlow(false)
     private val hasRecords = MutableStateFlow(true)
     private val syncProvider = MutableStateFlow(SyncProvider.NONE)
+    private val syncAccountEmail = MutableStateFlow<String?>(null)
     private val lastSyncedAt = MutableStateFlow<Long?>(null)
 
     private val settingsRepository =
@@ -74,8 +75,17 @@ class SettingsViewModelTest {
             every { fingerprintEnabled } returns this@SettingsViewModelTest.fingerprintEnabled
             every { hasShownPinHint } returns this@SettingsViewModelTest.hasShownPinHint
             every { syncProvider } returns this@SettingsViewModelTest.syncProvider
+            every { syncAccountEmail } returns this@SettingsViewModelTest.syncAccountEmail
             every { lastSyncedAt } returns this@SettingsViewModelTest.lastSyncedAt
-            coEvery { setSyncProvider(any()) } answers { this@SettingsViewModelTest.syncProvider.value = firstArg() }
+            coEvery { setSyncAccount(any(), any()) } answers {
+                this@SettingsViewModelTest.syncProvider.value = firstArg()
+                this@SettingsViewModelTest.syncAccountEmail.value = secondArg()
+            }
+            coEvery { setSyncAccountEmail(any(), any()) } answers {
+                if (this@SettingsViewModelTest.syncProvider.value == firstArg()) {
+                    this@SettingsViewModelTest.syncAccountEmail.value = secondArg()
+                }
+            }
         }
     private val recordRepository = mockk<RecordRepository> { every { hasRecords() } returns hasRecords.map { Result.success(it) } }
     private val backupManager = mockk<BackupManager>(relaxUnitFun = true)
@@ -95,6 +105,8 @@ class SettingsViewModelTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(StandardTestDispatcher())
+        coEvery { googleSyncManager.getAccountEmail(any()) } returns "user@gmail.com"
+        coEvery { yandexSyncManager.getAccountEmail(any()) } returns "user@yandex.ru"
     }
 
     @AfterEach
@@ -143,6 +155,7 @@ class SettingsViewModelTest {
             pinHash.value = "hash"
             fingerprintEnabled.value = true
             syncProvider.value = SyncProvider.YANDEX_DISK
+            syncAccountEmail.value = "user@yandex.ru"
             lastSyncedAt.value = 42
             advanceUntilIdle()
 
@@ -153,6 +166,7 @@ class SettingsViewModelTest {
                 assertTrue(isPinEnabled)
                 assertTrue(isFingerprintEnabled)
                 assertEquals(SyncProvider.YANDEX_DISK, syncProvider)
+                assertEquals("user@yandex.ru", syncAccountEmail)
                 assertEquals(42L, lastSyncedAt)
             }
         }
@@ -399,6 +413,45 @@ class SettingsViewModelTest {
     }
 
     @Nested
+    inner class AccountEmail {
+        @Test
+        fun existingYandexAccount_withoutStoredEmail_loadsIt() =
+            runTest {
+                syncProvider.value = SyncProvider.YANDEX_DISK
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+
+                val vm = viewModel()
+
+                coVerify { yandexSyncManager.getAccountEmail("token") }
+                assertEquals("user@yandex.ru", vm.state.syncAccountEmail)
+            }
+
+        @Test
+        fun existingGoogleAccount_withoutStoredEmail_loadsIt() =
+            runTest {
+                syncProvider.value = SyncProvider.GOOGLE_DRIVE
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+
+                val vm = viewModel()
+
+                coVerify { googleSyncManager.getAccountEmail("token") }
+                assertEquals("user@gmail.com", vm.state.syncAccountEmail)
+            }
+
+        @Test
+        fun storedEmail_doesNotRequestAccountAgain() =
+            runTest {
+                syncProvider.value = SyncProvider.YANDEX_DISK
+                syncAccountEmail.value = "saved@yandex.ru"
+
+                val vm = viewModel()
+
+                coVerify(exactly = 0) { yandexAuthManager.authorize() }
+                assertEquals("saved@yandex.ru", vm.state.syncAccountEmail)
+            }
+    }
+
+    @Nested
     inner class SyncSetup {
         @Test
         fun selectingProvider_closesProviderDialog() =
@@ -430,7 +483,7 @@ class SettingsViewModelTest {
                 assertFalse(vm.state.showSyncPassphraseDialog)
                 coVerify {
                     settingsRepository.setSyncPassphrase("phrase")
-                    settingsRepository.setSyncProvider(SyncProvider.GOOGLE_DRIVE)
+                    settingsRepository.setSyncAccount(SyncProvider.GOOGLE_DRIVE, "user@gmail.com")
                     syncScheduler.enablePeriodicSync()
                     googleSyncManager.sync()
                 }
@@ -438,9 +491,33 @@ class SettingsViewModelTest {
             }
 
         @Test
+        fun google_emailUnavailable_stillEnablesSyncWithoutEmail() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.getAccountEmail("token") } throws IOException("profile unavailable")
+                coEvery { googleSyncManager.sync() } returns SyncResult.Uploaded
+                val vm = viewModel()
+
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+                assertTrue(vm.state.showSyncPassphraseDialog)
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                coVerify { settingsRepository.setSyncAccount(SyncProvider.GOOGLE_DRIVE, null) }
+                assertNull(vm.state.syncAccountEmail)
+                assertEquals(SyncProvider.GOOGLE_DRIVE, vm.state.syncProvider)
+            }
+
+        @Test
         fun google_consentRequired_thenGranted_asksPassphrase() =
             runTest {
-                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.ConsentRequired(consentIntent)
+                coEvery { googleSyncManager.authorize() } returnsMany
+                    listOf(
+                        GoogleDriveAuthResult.ConsentRequired(consentIntent),
+                        GoogleDriveAuthResult.Authorized("token"),
+                    )
                 val vm = viewModel()
 
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
@@ -499,10 +576,30 @@ class SettingsViewModelTest {
                 advanceUntilIdle()
 
                 coVerify {
-                    settingsRepository.setSyncProvider(SyncProvider.YANDEX_DISK)
+                    settingsRepository.setSyncAccount(SyncProvider.YANDEX_DISK, "user@yandex.ru")
                     yandexSyncManager.sync()
                 }
                 assertEquals(toast(R.string.sync_uploaded), toasts())
+            }
+
+        @Test
+        fun yandex_emailUnavailable_stillEnablesSyncWithoutEmail() =
+            runTest {
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+                coEvery { yandexSyncManager.getAccountEmail("token") } throws IOException("profile unavailable")
+                coEvery { yandexSyncManager.sync() } returns SyncResult.Uploaded
+                val vm = viewModel()
+
+                vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
+                advanceUntilIdle()
+                assertTrue(vm.state.showSyncPassphraseDialog)
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                coVerify { settingsRepository.setSyncAccount(SyncProvider.YANDEX_DISK, null) }
+                assertNull(vm.state.syncAccountEmail)
+                assertEquals(SyncProvider.YANDEX_DISK, vm.state.syncProvider)
             }
 
         @Test

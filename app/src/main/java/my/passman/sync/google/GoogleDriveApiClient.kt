@@ -35,6 +35,18 @@ class GoogleDriveApiClient @Inject constructor(
             .build()
     }
 
+    suspend fun getAccountEmail(accessToken: String): String? =
+        withContext(Dispatchers.IO) {
+            driveService(accessToken)
+                .about()
+                .get()
+                .setFields("user(emailAddress)")
+                .execute()
+                .user
+                ?.emailAddress
+                ?.takeIf { it.isNotBlank() }
+        }
+
     suspend fun findBackupFile(accessToken: String): RemoteBackupFile? =
         withContext(Dispatchers.IO) {
             val result =

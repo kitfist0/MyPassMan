@@ -49,6 +49,36 @@ class YandexDiskApiClientTest {
     private fun epochMillis(iso: String) = OffsetDateTime.parse(iso).toInstant().toEpochMilli()
 
     @Nested
+    inner class GetAccountEmail {
+        @Test
+        fun returnsDefaultEmail() =
+            runTest {
+                coEvery { api.getAccountInfo(AUTH) } returns
+                    Response.success(YandexAccountInfo(defaultEmail = "user@yandex.ru"))
+
+                assertEquals("user@yandex.ru", client.getAccountEmail(TOKEN))
+            }
+
+        @ParameterizedTest
+        @ValueSource(strings = ["", " "])
+        fun blankEmail_returnsNull(email: String) =
+            runTest {
+                coEvery { api.getAccountInfo(AUTH) } returns
+                    Response.success(YandexAccountInfo(defaultEmail = email))
+
+                assertNull(client.getAccountEmail(TOKEN))
+            }
+
+        @Test
+        fun missingEmail_returnsNull() =
+            runTest {
+                coEvery { api.getAccountInfo(AUTH) } returns Response.success(YandexAccountInfo())
+
+                assertNull(client.getAccountEmail(TOKEN))
+            }
+    }
+
+    @Nested
     inner class FindBackupFile {
         @Test
         fun returnsPathAndModifiedTimestamp() =

@@ -773,7 +773,7 @@ private fun SyncSettingsCard(
                 Text(
                     text =
                         if (isSyncEnabled) {
-                            providerLabel
+                            state.syncAccountEmail?.takeIf { it.isNotBlank() } ?: providerLabel
                         } else {
                             stringResource(R.string.settings_cloud_sync)
                         },
