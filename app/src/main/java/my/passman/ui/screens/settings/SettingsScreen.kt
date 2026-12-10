@@ -13,8 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Input
 import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -657,7 +657,7 @@ private fun GeneralSettingsCard(
 
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_autofill)) },
-                leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Input) },
+                leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Login) },
                 trailingContent = {
                     Switch(
                         checked = isAutofillEnabled,
