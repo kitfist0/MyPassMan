@@ -498,6 +498,10 @@ class SettingsViewModel @Inject constructor(
         val mode = _dialogState.value.syncPassphraseMode
         _dialogState.update { it.copy(showSyncPassphraseDialog = false, isSyncPassphraseWrong = false) }
         viewModelScope.launch {
+            // Switching away from Google straight to another provider: drop the Drive grant too.
+            if (settingsRepository.syncProvider.first() == SyncProvider.GOOGLE_DRIVE && provider != SyncProvider.GOOGLE_DRIVE) {
+                googleSyncManager.signOut()
+            }
             settingsRepository.setSyncPassphrase(passphrase)
             settingsRepository.setSyncAccount(provider, accountEmail)
             syncScheduler.enablePeriodicSync()

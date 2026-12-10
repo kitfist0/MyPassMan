@@ -82,12 +82,23 @@ class SettingsRepository @Inject constructor(
         dataStore.data
             .map { preferences -> preferences[LAST_SYNCED_CONTENT_TIMESTAMP] }
 
+    /**
+     * Links sync to [provider]'s account. This always starts a new link: the last-sync markers
+     * describe whatever backup was linked before (another provider or account, or a state restored
+     * from an Android backup), so they are dropped — otherwise the first sync would compare against
+     * that backup's history and could overwrite this one's data. A Yandex token is only kept while
+     * Yandex is the provider.
+     */
     suspend fun setSyncAccount(
         provider: SyncProvider,
         email: String?,
     ) {
         dataStore.edit { preferences ->
             preferences[SYNC_PROVIDER] = provider.name
+            preferences.remove(LAST_SYNCED_AT)
+            preferences.remove(LAST_SYNCED_LOCAL_CHANGED_AT)
+            preferences.remove(LAST_SYNCED_CONTENT_TIMESTAMP)
+            if (provider != SyncProvider.YANDEX_DISK) preferences.remove(YANDEX_ACCESS_TOKEN)
             if (email.isNullOrBlank()) {
                 preferences.remove(SYNC_ACCOUNT_EMAIL)
             } else {

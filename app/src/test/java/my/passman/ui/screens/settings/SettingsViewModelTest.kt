@@ -873,6 +873,39 @@ class SettingsViewModelTest {
             }
 
         @Test
+        fun switchingFromGoogleToYandex_revokesDriveAccess() =
+            runTest {
+                syncProvider.value = SyncProvider.GOOGLE_DRIVE
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+                coEvery { yandexSyncManager.sync() } returns SyncResult.Uploaded
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
+                advanceUntilIdle()
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                coVerify(exactly = 1) { googleSyncManager.signOut() }
+                coVerify { settingsRepository.setSyncAccount(SyncProvider.YANDEX_DISK, "user@yandex.ru") }
+            }
+
+        @Test
+        fun reconnectingGoogle_keepsDriveAccess() =
+            runTest {
+                syncProvider.value = SyncProvider.GOOGLE_DRIVE
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.sync() } returns SyncResult.Merged
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                coVerify(exactly = 0) { googleSyncManager.signOut() }
+            }
+
+        @Test
         fun forgotPassphrase_resetFails_rollsBackSync() =
             runTest {
                 coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
