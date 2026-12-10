@@ -36,6 +36,8 @@ class GoogleSyncManager @Inject constructor(
 
     suspend fun getAccountEmail(accessToken: String): String? = driveApiClient.getAccountEmail(accessToken)
 
+    /** Whether the account already holds a backup — decides how setup asks for the passphrase. */
+    suspend fun hasRemoteBackup(accessToken: String): Boolean = driveApiClient.findBackupFile(accessToken) != null
 
     suspend fun sync(): SyncResult {
         if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return SyncResult.Disabled

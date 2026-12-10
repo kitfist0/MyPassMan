@@ -18,6 +18,8 @@ data class SettingsScreenState(
     val showDisablePinDialog: Boolean = false,
     val showSyncProviderDialog: Boolean = false,
     val showSyncPassphraseDialog: Boolean = false,
+    val syncPassphraseMode: SyncPassphraseMode = SyncPassphraseMode.NEW,
+    val isSyncPassphraseWrong: Boolean = false,
     val showResetBackupDialog: Boolean = false,
     val backupMode: BackupMode? = null,
     val syncProvider: SyncProvider = SyncProvider.NONE,
@@ -28,4 +30,16 @@ data class SettingsScreenState(
 enum class BackupMode {
     EXPORT,
     IMPORT,
+}
+
+/** What the sync passphrase dialog asks for while sync is being set up. */
+enum class SyncPassphraseMode {
+    /** The account holds no backup yet: choose a new passphrase. */
+    NEW,
+
+    /** The account already holds a backup: enter the passphrase it was encrypted with. */
+    EXISTING,
+
+    /** The user forgot that passphrase: choose a new one, and the old backup gets replaced. */
+    REPLACE,
 }

@@ -24,6 +24,8 @@ class YandexSyncManager @Inject constructor(
 ) {
     suspend fun getAccountEmail(accessToken: String): String? = yandexDiskApiClient.getAccountEmail(accessToken)
 
+    /** Whether the account already holds a backup — decides how setup asks for the passphrase. */
+    suspend fun hasRemoteBackup(accessToken: String): Boolean = yandexDiskApiClient.findBackupFile(accessToken) != null
 
     suspend fun sync(): SyncResult {
         if (settingsRepository.syncProvider.first() != SyncProvider.YANDEX_DISK) return SyncResult.Disabled

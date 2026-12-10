@@ -107,6 +107,8 @@ class SettingsViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher())
         coEvery { googleSyncManager.getAccountEmail(any()) } returns "user@gmail.com"
         coEvery { yandexSyncManager.getAccountEmail(any()) } returns "user@yandex.ru"
+        coEvery { googleSyncManager.hasRemoteBackup(any()) } returns false
+        coEvery { yandexSyncManager.hasRemoteBackup(any()) } returns false
     }
 
     @AfterEach
@@ -713,23 +715,178 @@ class SettingsViewModelTest {
             }
 
         @Test
-        fun wrongPassphraseDuringSetup_dismissingResetRollsBackSync() =
+        fun noRemoteBackup_asksForNewPassphrase() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                val vm = viewModel()
+
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                assertEquals(SyncPassphraseMode.NEW, vm.state.syncPassphraseMode)
+            }
+
+        @Test
+        fun google_remoteBackupExists_asksForItsPassphrase() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.hasRemoteBackup("token") } returns true
+                val vm = viewModel()
+
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                assertEquals(SyncPassphraseMode.EXISTING, vm.state.syncPassphraseMode)
+                assertFalse(vm.state.isSyncPassphraseWrong)
+            }
+
+        @Test
+        fun yandex_remoteBackupExists_asksForItsPassphrase() =
+            runTest {
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+                coEvery { yandexSyncManager.hasRemoteBackup("token") } returns true
+                val vm = viewModel()
+
+                vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
+                advanceUntilIdle()
+
+                assertEquals(SyncPassphraseMode.EXISTING, vm.state.syncPassphraseMode)
+            }
+
+        @Test
+        fun remoteBackupLookupFails_fallsBackToNewPassphrase() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.hasRemoteBackup("token") } throws IOException("offline")
+                val vm = viewModel()
+
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                assertEquals(SyncPassphraseMode.NEW, vm.state.syncPassphraseMode)
+            }
+
+        @Test
+        fun mergedWithExistingBackup_showsToast() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.hasRemoteBackup("token") } returns true
+                coEvery { googleSyncManager.sync() } returns SyncResult.Merged
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                vm.enableSync("old phrase")
+                advanceUntilIdle()
+
+                assertEquals(toast(R.string.sync_merged), toasts())
+                coVerify(exactly = 0) { settingsRepository.clearSyncState() }
+            }
+
+        @Test
+        fun wrongPassphraseDuringSetup_asksAgainWithoutOfferingReset() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.hasRemoteBackup("token") } returns true
+                coEvery { googleSyncManager.sync() } returns SyncResult.InvalidPassphrase
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                vm.enableSync("wrong")
+                advanceUntilIdle()
+
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                assertEquals(SyncPassphraseMode.EXISTING, vm.state.syncPassphraseMode)
+                assertTrue(vm.state.isSyncPassphraseWrong)
+                assertFalse(vm.state.showResetBackupDialog)
+                verify { syncScheduler.disablePeriodicSync() }
+                coVerify(exactly = 0) { settingsRepository.clearSyncState() }
+            }
+
+        @Test
+        fun wrongPassphraseDuringSetup_thenRightOne_merges() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.sync() } returnsMany listOf(SyncResult.InvalidPassphrase, SyncResult.Merged)
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+                vm.enableSync("wrong")
+                advanceUntilIdle()
+
+                vm.enableSync("right")
+                advanceUntilIdle()
+
+                assertFalse(vm.state.showSyncPassphraseDialog)
+                assertFalse(vm.state.isSyncPassphraseWrong)
+                coVerify { settingsRepository.setSyncPassphrase("right") }
+                coVerify(exactly = 2) { settingsRepository.setSyncAccount(SyncProvider.GOOGLE_DRIVE, "user@gmail.com") }
+                verify(exactly = 2) { syncScheduler.enablePeriodicSync() }
+                assertEquals(toast(R.string.sync_merged), toasts())
+            }
+
+        @Test
+        fun wrongPassphraseDuringSetup_thenCancel_rollsBackSync() =
             runTest {
                 coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
                 coEvery { googleSyncManager.sync() } returns SyncResult.InvalidPassphrase
                 val vm = viewModel()
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
                 advanceUntilIdle()
-                vm.enableSync("phrase")
-                advanceUntilIdle()
-                assertTrue(vm.state.showResetBackupDialog)
-
-                vm.dismissResetBackupDialog()
+                vm.enableSync("wrong")
                 advanceUntilIdle()
 
-                assertFalse(vm.state.showResetBackupDialog)
-                verify { syncScheduler.disablePeriodicSync() }
+                vm.dismissSyncPassphraseDialog()
+                advanceUntilIdle()
+
+                assertFalse(vm.state.showSyncPassphraseDialog)
                 coVerify { settingsRepository.clearSyncState() }
+            }
+
+        @Test
+        fun forgotPassphrase_replacesBackupWithNewPassphrase() =
+            runTest {
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+                coEvery { yandexSyncManager.hasRemoteBackup("token") } returns true
+                coEvery { yandexSyncManager.resetRemoteBackup() } returns SyncResult.Uploaded
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
+                advanceUntilIdle()
+
+                vm.onForgotSyncPassphrase()
+                advanceUntilIdle()
+                assertEquals(SyncPassphraseMode.REPLACE, vm.state.syncPassphraseMode)
+                vm.enableSync("new phrase")
+                advanceUntilIdle()
+
+                coVerify {
+                    settingsRepository.setSyncPassphrase("new phrase")
+                    settingsRepository.setSyncAccount(SyncProvider.YANDEX_DISK, "user@yandex.ru")
+                    yandexSyncManager.resetRemoteBackup()
+                }
+                coVerify(exactly = 0) { yandexSyncManager.sync() }
+                assertEquals(toast(R.string.reset_backup_success), toasts())
+            }
+
+        @Test
+        fun forgotPassphrase_resetFails_rollsBackSync() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.resetRemoteBackup() } returns SyncResult.Failed("quota")
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                vm.onForgotSyncPassphrase()
+                vm.enableSync("new phrase")
+                advanceUntilIdle()
+
+                coVerify { settingsRepository.clearSyncState() }
+                assertEquals(toast(R.string.reset_backup_error, "quota"), toasts())
             }
     }
 

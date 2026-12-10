@@ -125,6 +125,8 @@ class SettingsViewModel @Inject constructor(
                 showDisablePinDialog = dialogState.showDisablePinDialog,
                 showSyncProviderDialog = dialogState.showSyncProviderDialog,
                 showSyncPassphraseDialog = dialogState.showSyncPassphraseDialog,
+                syncPassphraseMode = dialogState.syncPassphraseMode,
+                isSyncPassphraseWrong = dialogState.isSyncPassphraseWrong,
                 showResetBackupDialog = dialogState.showResetBackupDialog,
                 backupMode = dialogState.backupMode,
                 syncProvider = sync.provider,
@@ -149,6 +151,8 @@ class SettingsViewModel @Inject constructor(
         val showDisablePinDialog: Boolean = false,
         val showSyncProviderDialog: Boolean = false,
         val showSyncPassphraseDialog: Boolean = false,
+        val syncPassphraseMode: SyncPassphraseMode = SyncPassphraseMode.NEW,
+        val isSyncPassphraseWrong: Boolean = false,
         val showResetBackupDialog: Boolean = false,
         val backupMode: BackupMode? = null,
     )
@@ -365,6 +369,13 @@ class SettingsViewModel @Inject constructor(
         _dialogState.update { it.copy(showSyncPassphraseDialog = false) }
         pendingSyncProvider = SyncProvider.NONE
         pendingSyncAccountEmail = null
+        // Set only when the dialog was reopened after a wrong passphrase: sync is already stored.
+        viewModelScope.launch { abortSyncSetupIfPending() }
+    }
+
+    /** The user can't recall the existing backup's passphrase: ask for a new one to replace the backup with. */
+    fun onForgotSyncPassphrase() {
+        _dialogState.update { it.copy(syncPassphraseMode = SyncPassphraseMode.REPLACE, isSyncPassphraseWrong = false) }
     }
 
     private var isSettingUpSync = false
@@ -442,18 +453,36 @@ class SettingsViewModel @Inject constructor(
 
     private suspend fun onGoogleAccountAuthorized(accessToken: String) {
         val email = runSuspendCatching { googleSyncManager.getAccountEmail(accessToken) }.getOrNull()
-        onAccountSelected(email)
+        val hasRemoteBackup = runSuspendCatching { googleSyncManager.hasRemoteBackup(accessToken) }.getOrDefault(false)
+        onAccountSelected(email, hasRemoteBackup)
     }
 
     private suspend fun onYandexAccountAuthorized(accessToken: String) {
         val email = runSuspendCatching { yandexSyncManager.getAccountEmail(accessToken) }.getOrNull()
-        onAccountSelected(email)
+        val hasRemoteBackup = runSuspendCatching { yandexSyncManager.hasRemoteBackup(accessToken) }.getOrDefault(false)
+        onAccountSelected(email, hasRemoteBackup)
     }
 
-    private fun onAccountSelected(email: String?) {
+    /**
+     * If the backup lookup fails, [hasRemoteBackup] is false and a new passphrase is asked for; that
+     * is still safe, as the first sync decrypts an existing backup before uploading anything.
+     */
+    private fun onAccountSelected(
+        email: String?,
+        hasRemoteBackup: Boolean,
+    ) {
         pendingSyncAccountEmail = email
         isSelectingAccount = false
-        _dialogState.update { it.copy(showSyncPassphraseDialog = true) }
+        showSyncPassphraseDialog(if (hasRemoteBackup) SyncPassphraseMode.EXISTING else SyncPassphraseMode.NEW)
+    }
+
+    private fun showSyncPassphraseDialog(
+        mode: SyncPassphraseMode,
+        isWrong: Boolean = false,
+    ) {
+        _dialogState.update {
+            it.copy(showSyncPassphraseDialog = true, syncPassphraseMode = mode, isSyncPassphraseWrong = isWrong)
+        }
     }
 
     private fun abortAccountSelection() {
@@ -466,13 +495,14 @@ class SettingsViewModel @Inject constructor(
     fun enableSync(passphrase: String) {
         val provider = pendingSyncProvider
         val accountEmail = pendingSyncAccountEmail
-        _dialogState.update { it.copy(showSyncPassphraseDialog = false) }
+        val mode = _dialogState.value.syncPassphraseMode
+        _dialogState.update { it.copy(showSyncPassphraseDialog = false, isSyncPassphraseWrong = false) }
         viewModelScope.launch {
             settingsRepository.setSyncPassphrase(passphrase)
             settingsRepository.setSyncAccount(provider, accountEmail)
             syncScheduler.enablePeriodicSync()
             isSettingUpSync = true
-            runSync()
+            if (mode == SyncPassphraseMode.REPLACE) runResetBackup() else runSync()
         }
     }
 
@@ -523,32 +553,34 @@ class SettingsViewModel @Inject constructor(
 
     fun confirmResetBackup() {
         _dialogState.update { it.copy(showResetBackupDialog = false) }
-        viewModelScope.launch {
-            val result =
-                when (settingsRepository.syncProvider.first()) {
-                    SyncProvider.GOOGLE_DRIVE -> googleSyncManager.resetRemoteBackup()
-                    SyncProvider.YANDEX_DISK -> yandexSyncManager.resetRemoteBackup()
-                    SyncProvider.NONE -> SyncResult.Disabled
-                }
-            when (result) {
-                is SyncResult.ConsentRequired ->
-                    _events.send(SettingsEvent.RequestDriveConsent(result.pendingIntent))
+        viewModelScope.launch { runResetBackup() }
+    }
 
-                SyncResult.LoginRequired ->
-                    _events.send(SettingsEvent.RequestYandexLogin(yandexAuthManager.loginIntent))
-
-                is SyncResult.Uploaded -> {
-                    isSettingUpSync = false
-                    eventBus.send(AppEvent.ShowToast(textOf(R.string.reset_backup_success)))
-                }
-
-                is SyncResult.Failed -> {
-                    abortSyncSetupIfPending()
-                    eventBus.send(AppEvent.ShowToast(textOf(R.string.reset_backup_error, result.message.toString())))
-                }
-
-                else -> Unit
+    private suspend fun runResetBackup() {
+        val result =
+            when (settingsRepository.syncProvider.first()) {
+                SyncProvider.GOOGLE_DRIVE -> googleSyncManager.resetRemoteBackup()
+                SyncProvider.YANDEX_DISK -> yandexSyncManager.resetRemoteBackup()
+                SyncProvider.NONE -> SyncResult.Disabled
             }
+        when (result) {
+            is SyncResult.ConsentRequired ->
+                _events.send(SettingsEvent.RequestDriveConsent(result.pendingIntent))
+
+            SyncResult.LoginRequired ->
+                _events.send(SettingsEvent.RequestYandexLogin(yandexAuthManager.loginIntent))
+
+            is SyncResult.Uploaded -> {
+                isSettingUpSync = false
+                eventBus.send(AppEvent.ShowToast(textOf(R.string.reset_backup_success)))
+            }
+
+            is SyncResult.Failed -> {
+                abortSyncSetupIfPending()
+                eventBus.send(AppEvent.ShowToast(textOf(R.string.reset_backup_error, result.message.toString())))
+            }
+
+            else -> Unit
         }
     }
 
@@ -620,9 +652,15 @@ class SettingsViewModel @Inject constructor(
 
             is SyncResult.Disabled -> isSettingUpSync = false
 
-            is SyncResult.InvalidPassphrase -> {
-                _dialogState.update { it.copy(showResetBackupDialog = true) }
-            }
+            is SyncResult.InvalidPassphrase ->
+                if (isSettingUpSync) {
+                    // Still setting up: let the user retry the passphrase (or choose to replace the
+                    // backup) right away. Pause background sync so it won't keep hitting the wrong one.
+                    syncScheduler.disablePeriodicSync()
+                    showSyncPassphraseDialog(SyncPassphraseMode.EXISTING, isWrong = true)
+                } else {
+                    _dialogState.update { it.copy(showResetBackupDialog = true) }
+                }
 
             is SyncResult.Failed -> {
                 abortSyncSetupIfPending()

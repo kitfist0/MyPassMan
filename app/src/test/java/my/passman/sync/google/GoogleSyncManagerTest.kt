@@ -387,6 +387,16 @@ class GoogleSyncManagerTest {
             assertEquals(GoogleDriveAuthResult.Authorized(TOKEN), manager.authorize())
         }
 
+    @Test
+    fun hasRemoteBackup_reflectsBackupFile() =
+        runTest {
+            givenRemote(null)
+            assertEquals(false, manager.hasRemoteBackup(TOKEN))
+
+            givenRemote(LAST_REMOTE)
+            assertEquals(true, manager.hasRemoteBackup(TOKEN))
+        }
+
     private companion object {
         const val TOKEN = "token"
         const val FILE_ID = "file-id"

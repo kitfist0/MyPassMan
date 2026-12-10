@@ -320,29 +320,64 @@ fun SettingsScreen(
     }
 
     if (state.showSyncPassphraseDialog) {
-        var passphrase by remember { mutableStateOf("") }
+        val mode = state.syncPassphraseMode
+        var passphrase by remember(mode) { mutableStateOf("") }
         var passphraseVisible by remember { mutableStateOf(false) }
+        // An existing backup's passphrase predates nothing we can check, so only a new one is validated.
+        val isNewPassphrase = mode != SyncPassphraseMode.EXISTING
         val missingRequirements = remember(passphrase) { PasswordValidator.validate(passphrase) }
+        val canConfirm = if (isNewPassphrase) missingRequirements.isEmpty() else passphrase.isNotEmpty()
 
         SettingsDialog(
-            title = stringResource(R.string.sync_passphrase_title),
+            title =
+                stringResource(
+                    when (mode) {
+                        SyncPassphraseMode.NEW -> R.string.sync_passphrase_title
+                        SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_title
+                        SyncPassphraseMode.REPLACE -> R.string.sync_passphrase_replace_title
+                    },
+                ),
             onDismissRequest = { viewModel.dismissSyncPassphraseDialog() },
             actions = {
                 TextButton(onClick = { viewModel.dismissSyncPassphraseDialog() }) {
                     Text(stringResource(R.string.cancel))
                 }
                 TextButton(
-                    enabled = missingRequirements.isEmpty(),
+                    enabled = canConfirm,
                     onClick = { viewModel.enableSync(passphrase) },
+                    colors =
+                        if (mode == SyncPassphraseMode.REPLACE) {
+                            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        } else {
+                            ButtonDefaults.textButtonColors()
+                        },
                 ) {
-                    Text(stringResource(R.string.enable))
+                    Text(
+                        stringResource(
+                            when (mode) {
+                                SyncPassphraseMode.NEW -> R.string.enable
+                                SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_confirm
+                                SyncPassphraseMode.REPLACE -> R.string.reset_backup_confirm
+                            },
+                        ),
+                    )
                 }
             },
         ) {
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                Text(stringResource(R.string.sync_passphrase_message))
-                Spacer(modifier = Modifier.height(16.dp))
-                PasswordRequirementsList(missingRequirements)
+                Text(
+                    stringResource(
+                        when (mode) {
+                            SyncPassphraseMode.NEW -> R.string.sync_passphrase_message
+                            SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_message
+                            SyncPassphraseMode.REPLACE -> R.string.sync_passphrase_replace_message
+                        },
+                    ),
+                )
+                if (isNewPassphrase) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    PasswordRequirementsList(missingRequirements)
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedTextField(
                     value = passphrase,
@@ -361,10 +396,26 @@ fun SettingsScreen(
                             Icon(imageVector = image, contentDescription = description)
                         }
                     },
+                    supportingText =
+                        if (state.isSyncPassphraseWrong) {
+                            { Text(stringResource(R.string.sync_passphrase_wrong)) }
+                        } else {
+                            null
+                        },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    isError = passphrase.isNotEmpty() && missingRequirements.isNotEmpty(),
+                    isError =
+                        state.isSyncPassphraseWrong ||
+                            (isNewPassphrase && passphrase.isNotEmpty() && missingRequirements.isNotEmpty()),
                 )
+                if (mode == SyncPassphraseMode.EXISTING) {
+                    TextButton(
+                        onClick = { viewModel.onForgotSyncPassphrase() },
+                        contentPadding = PaddingValues(horizontal = 0.dp),
+                    ) {
+                        Text(stringResource(R.string.sync_passphrase_forgot))
+                    }
+                }
             }
         }
     }
