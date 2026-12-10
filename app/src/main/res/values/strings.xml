@@ -137,6 +137,7 @@
     <string name="sync_provider_yandex_disk">Yandex Disk</string>
     <string name="sync_passphrase_title">Set Sync Passphrase</string>
     <string name="sync_passphrase_message">This passphrase encrypts your data before it\'s uploaded to the cloud. Enter the same passphrase on every device you sync.</string>
+    <string name="sync_merged">Synced — merged with the backup in the cloud</string>
     <string name="enable">Enable</string>
     <string name="reset_backup_title">Forgot the backup password?</string>
     <string name="reset_backup_text">The backup in the cloud was encrypted with a different password. You can delete it and upload a fresh copy from this device, or cancel and try a different password.</string>

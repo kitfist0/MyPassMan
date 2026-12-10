@@ -36,6 +36,7 @@ class GoogleSyncManager @Inject constructor(
 
     suspend fun getAccountEmail(accessToken: String): String? = driveApiClient.getAccountEmail(accessToken)
 
+
     suspend fun sync(): SyncResult {
         if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return SyncResult.Disabled
         val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
@@ -97,11 +98,15 @@ class GoogleSyncManager @Inject constructor(
     ): SyncResult {
         val localChangedAt = changeTracker.changedAt()
         val lastSyncedLocal = settingsRepository.lastSyncedLocalChangedAt.first() ?: -1L
-        val lastSyncedRemote = settingsRepository.lastSyncedContentTimestamp.first() ?: -1L
+        val lastSyncedRemote = settingsRepository.lastSyncedContentTimestamp.first()
 
         val remoteFile = driveApiClient.findBackupFile(accessToken)
         val localChanged = localChangedAt != lastSyncedLocal
         val remoteChanged = remoteFile != null && remoteFile.contentTimestamp != lastSyncedRemote
+
+        if (remoteFile != null && lastSyncedRemote == null) {
+            return linkExistingBackup(accessToken, remoteFile, passphrase)
+        }
 
         return when {
             remoteFile == null -> {
@@ -149,13 +154,50 @@ class GoogleSyncManager @Inject constructor(
         )
     }
 
+    /**
+     * First sync against a backup this device has never synced with (a new link, or a backup made
+     * on another device). The two sides are unrelated, so "newer wins" would silently throw one of
+     * them away; the backup is decrypted first instead — which also proves the passphrase before
+     * anything is uploaded under it — then adopted as is if the vault is empty, or merged into the
+     * vault (see [BackupManager.mergeVault]) and the result uploaded.
+     */
+    private suspend fun linkExistingBackup(
+        accessToken: String,
+        remoteFile: RemoteBackupFile,
+        passphrase: CharArray,
+    ): SyncResult {
+        val remotePayload = fetchRemote(accessToken, remoteFile, passphrase)
+        val localPayload = backupManager.exportPayload()
+        if (localPayload.records.isEmpty() && localPayload.tags.isEmpty()) {
+            applyRemote(remoteFile, remotePayload)
+            return SyncResult.Downloaded
+        }
+        backupManager.mergeVault(remotePayload)
+        uploadLocal(accessToken, remoteFile.id, changeTracker.changedAt(), passphrase)
+        return SyncResult.Merged
+    }
+
     private suspend fun downloadRemote(
         accessToken: String,
         remoteFile: RemoteBackupFile,
         passphrase: CharArray,
     ) {
+        applyRemote(remoteFile, fetchRemote(accessToken, remoteFile, passphrase))
+    }
+
+    private suspend fun fetchRemote(
+        accessToken: String,
+        remoteFile: RemoteBackupFile,
+        passphrase: CharArray,
+    ): BackupManager.BackupPayload {
         val encrypted = driveApiClient.downloadBackup(accessToken, remoteFile.id)
-        val payload = backupManager.decryptPayload(encrypted, passphrase)
+        return backupManager.decryptPayload(encrypted, passphrase)
+    }
+
+    private suspend fun applyRemote(
+        remoteFile: RemoteBackupFile,
+        payload: BackupManager.BackupPayload,
+    ) {
         backupManager.replaceVault(payload, changedAt = remoteFile.contentTimestamp)
         settingsRepository.recordSyncSuccess(
             localChangedAt = remoteFile.contentTimestamp,

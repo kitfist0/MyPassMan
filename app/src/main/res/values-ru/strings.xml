@@ -137,6 +137,7 @@
     <string name="sync_provider_yandex_disk">Яндекс Диск</string>
     <string name="sync_passphrase_title">Установка пароля синхронизации</string>
     <string name="sync_passphrase_message">Эта кодовая фраза шифрует данные перед загрузкой в облако. Используйте одну и ту же фразу на всех устройствах.</string>
+    <string name="sync_merged">Синхронизировано — объединено с копией в облаке</string>
     <string name="enable">Включить</string>
     <string name="reset_backup_title">Забыли пароль резервной копии?</string>
     <string name="reset_backup_text">Резервная копия в облаке зашифрована другим паролем. Вы можете удалить её и загрузить новую копию с этого устройства, либо отменить и попробовать другой пароль.</string>

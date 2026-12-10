@@ -608,6 +608,11 @@ class SettingsViewModel @Inject constructor(
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_downloaded)))
             }
 
+            is SyncResult.Merged -> {
+                isSettingUpSync = false
+                eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_merged)))
+            }
+
             is SyncResult.UpToDate -> {
                 isSettingUpSync = false
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_up_to_date)))

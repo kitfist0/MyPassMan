@@ -795,6 +795,14 @@ class SettingsViewModelTest {
             }
 
         @Test
+        fun merged_showsToast() =
+            runTest {
+                syncWith(SyncResult.Merged)
+
+                assertEquals(toast(R.string.sync_merged), toasts())
+            }
+
+        @Test
         fun upToDate_showsToast() =
             runTest {
                 syncWith(SyncResult.UpToDate)

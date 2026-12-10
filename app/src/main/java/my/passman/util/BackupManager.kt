@@ -67,7 +67,11 @@ class BackupManager @Inject constructor(
         encryptedData: ByteArray,
         password: CharArray,
     ) {
-        val payload = decryptPayload(encryptedData, password)
+        mergeVault(decryptPayload(encryptedData, password))
+    }
+
+    /** Merges [payload] into the vault as a local edit — see [mergeIntoVault]. */
+    suspend fun mergeVault(payload: BackupPayload) {
         changeTracker.recordChange { mergeIntoVault(payload) }
     }
 

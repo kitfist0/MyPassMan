@@ -192,6 +192,7 @@ class YandexSyncManagerTest {
                 lastSyncedRemote.value = null
                 givenRemote(LAST_REMOTE)
                 coEvery { changeTracker.changedAt() } returns 0L
+                coEvery { backupManager.exportPayload() } returns BackupManager.BackupPayload(records = emptyList())
 
                 assertEquals(SyncResult.Downloaded, manager.sync())
                 verifyDownloaded(LAST_REMOTE)
@@ -207,6 +208,42 @@ class YandexSyncManagerTest {
 
                 assertEquals(SyncResult.Uploaded, manager.sync())
                 verifyUploaded(0L)
+            }
+
+        @Test
+        fun firstLink_withLocalData_mergesBackupAndUploadsResult() =
+            runTest {
+                lastSyncedLocal.value = null
+                lastSyncedRemote.value = null
+                givenRemote(LAST_REMOTE)
+                // Local is "newer" — newer-wins would have overwritten the backup without reading it.
+                coEvery { changeTracker.changedAt() } returnsMany listOf(LAST_REMOTE + 1, MERGED_AT)
+
+                assertEquals(SyncResult.Merged, manager.sync())
+                coVerifyOrder {
+                    backupManager.decryptPayload(ENCRYPTED_REMOTE, any())
+                    backupManager.mergeVault(remotePayload)
+                    apiClient.uploadBackup(TOKEN, ENCRYPTED_LOCAL, MERGED_AT)
+                    settingsRepository.recordSyncSuccess(localChangedAt = MERGED_AT, contentTimestamp = MERGED_AT)
+                }
+                coVerify(exactly = 0) { backupManager.replaceVault(any(), any()) }
+                assertPassphraseWiped()
+            }
+
+        @Test
+        fun firstLink_wrongPassphrase_leavesBackupUntouched() =
+            runTest {
+                lastSyncedLocal.value = null
+                lastSyncedRemote.value = null
+                givenRemote(LAST_REMOTE)
+                coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 1
+                coEvery { backupManager.decryptPayload(any(), any()) } throws AEADBadTagException("tag mismatch")
+
+                assertEquals(SyncResult.InvalidPassphrase, manager.sync())
+                coVerify(exactly = 0) { apiClient.uploadBackup(any(), any(), any()) }
+                coVerify(exactly = 0) { backupManager.mergeVault(any()) }
+                coVerify(exactly = 0) { settingsRepository.recordSyncSuccess(any(), any()) }
+                assertPassphraseWiped()
             }
 
         @Test
@@ -336,6 +373,7 @@ class YandexSyncManagerTest {
         const val PATH = "app:/backup.pman"
         const val LAST_LOCAL = 1_000L
         const val LAST_REMOTE = 2_000L
+        const val MERGED_AT = 3_000L
         val ENCRYPTED_LOCAL = byteArrayOf(1, 2, 3)
         val ENCRYPTED_REMOTE = byteArrayOf(4, 5, 6)
 
