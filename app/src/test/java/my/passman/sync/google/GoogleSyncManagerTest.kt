@@ -59,6 +59,7 @@ class GoogleSyncManagerTest {
     @BeforeEach
     fun setUp() {
         coEvery { changeTracker.changedAt() } returns LAST_LOCAL
+        coEvery { changeTracker.recordChange(any<suspend () -> Unit>()) } returns Unit
         coEvery { backupManager.exportPayload() } returns localPayload
         coEvery { backupManager.encryptPayload(localPayload, any()) } returns ENCRYPTED_LOCAL
         coEvery { backupManager.decryptPayload(ENCRYPTED_REMOTE, any()) } returns remotePayload
@@ -183,7 +184,24 @@ class GoogleSyncManagerTest {
                 coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 2
 
                 assertEquals(SyncResult.Uploaded, manager.sync())
-                verifyUploaded(existingFileId = FILE_ID, localChangedAt = LAST_REMOTE + 2)
+                coVerifyOrder {
+                    backupManager.decryptPayload(ENCRYPTED_REMOTE, any())
+                    apiClient.uploadBackup(TOKEN, FILE_ID, ENCRYPTED_LOCAL, LAST_REMOTE + 2)
+                }
+                coVerify(exactly = 0) { backupManager.replaceVault(any(), any()) }
+            }
+
+        @Test
+        fun bothChanged_localNewer_remoteUnderAnotherPassphrase_isNotOverwritten() =
+            runTest {
+                givenRemote(LAST_REMOTE + 1)
+                coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 2
+                coEvery { backupManager.decryptPayload(any(), any()) } throws AEADBadTagException("tag mismatch")
+
+                assertEquals(SyncResult.InvalidPassphrase, manager.sync())
+                coVerify(exactly = 0) { apiClient.uploadBackup(any(), any(), any(), any()) }
+                coVerify(exactly = 0) { settingsRepository.recordSyncSuccess(any(), any()) }
+                assertPassphraseWiped()
             }
 
         @Test
@@ -193,7 +211,10 @@ class GoogleSyncManagerTest {
                 coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 1
 
                 assertEquals(SyncResult.Uploaded, manager.sync())
-                verifyUploaded(existingFileId = FILE_ID, localChangedAt = LAST_REMOTE + 1)
+                coVerifyOrder {
+                    backupManager.decryptPayload(ENCRYPTED_REMOTE, any())
+                    apiClient.uploadBackup(TOKEN, FILE_ID, ENCRYPTED_LOCAL, LAST_REMOTE + 1)
+                }
             }
 
         @Test
@@ -303,6 +324,18 @@ class GoogleSyncManagerTest {
 
     @Nested
     inner class ResetRemoteBackup {
+        @Test
+        fun stampsUploadAsNewContent() =
+            runTest {
+                givenRemote(LAST_REMOTE)
+
+                assertEquals(SyncResult.Uploaded, manager.resetRemoteBackup())
+                coVerifyOrder {
+                    changeTracker.recordChange(any<suspend () -> Unit>())
+                    apiClient.uploadBackup(TOKEN, null, ENCRYPTED_LOCAL, LAST_LOCAL)
+                }
+            }
+
         @Test
         fun disabled_whenAnotherProviderSelected() =
             runTest {

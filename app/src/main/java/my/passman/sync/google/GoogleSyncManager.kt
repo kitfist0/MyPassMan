@@ -87,6 +87,10 @@ class GoogleSyncManager @Inject constructor(
                         driveApiClient.findBackupFiles(accessToken).forEach { remoteFile ->
                             driveApiClient.deleteBackup(accessToken, remoteFile.id)
                         }
+                        // A reset starts a new backup, possibly under a new passphrase: stamp it as new
+                        // content, so every other device sees the backup changed (and has to open it)
+                        // even if this vault's last change is the very state they last synced.
+                        changeTracker.recordChange {}
                         val localChangedAt = changeTracker.changedAt()
                         uploadLocal(accessToken, null, localChangedAt, passphrase)
                         SyncResult.Uploaded
@@ -124,6 +128,10 @@ class GoogleSyncManager @Inject constructor(
 
             localChanged && remoteChanged -> {
                 if (localChangedAt >= remoteFile.contentTimestamp) {
+                    // Another device wrote the backup since this one last synced — possibly under a
+                    // new passphrase, after a reset. Make sure ours still opens it before replacing
+                    // it, or the two devices would keep overwriting each other's encryption.
+                    fetchRemote(accessToken, remoteFile, passphrase)
                     uploadLocal(accessToken, remoteFile.id, localChangedAt, passphrase)
                     SyncResult.Uploaded
                 } else {
