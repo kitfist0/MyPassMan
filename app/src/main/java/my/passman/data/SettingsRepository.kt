@@ -66,6 +66,18 @@ class SettingsRepository @Inject constructor(
                 } ?: SyncProvider.NONE
             }
 
+    val syncProblem: Flow<SyncProblem?> =
+        dataStore.data
+            .map { preferences ->
+                preferences[SYNC_PROBLEM]?.let { name -> runCatching { SyncProblem.valueOf(name) }.getOrNull() }
+            }
+
+    suspend fun setSyncProblem(problem: SyncProblem?) {
+        dataStore.edit { preferences ->
+            if (problem == null) preferences.remove(SYNC_PROBLEM) else preferences[SYNC_PROBLEM] = problem.name
+        }
+    }
+
     val syncAccountEmail: Flow<String?> =
         dataStore.data
             .map { preferences -> preferences[SYNC_ACCOUNT_EMAIL] }
@@ -95,6 +107,7 @@ class SettingsRepository @Inject constructor(
     ) {
         dataStore.edit { preferences ->
             preferences[SYNC_PROVIDER] = provider.name
+            preferences.remove(SYNC_PROBLEM)
             preferences.remove(LAST_SYNCED_AT)
             preferences.remove(LAST_SYNCED_LOCAL_CHANGED_AT)
             preferences.remove(LAST_SYNCED_CONTENT_TIMESTAMP)
@@ -156,6 +169,7 @@ class SettingsRepository @Inject constructor(
         DeviceBoundCipher.clearKey()
         dataStore.edit { preferences ->
             preferences.remove(SYNC_PROVIDER)
+            preferences.remove(SYNC_PROBLEM)
             preferences.remove(SYNC_ACCOUNT_EMAIL)
             preferences.remove(SYNC_PASSPHRASE)
             preferences.remove(YANDEX_ACCESS_TOKEN)
@@ -250,6 +264,7 @@ class SettingsRepository @Inject constructor(
         val HAS_SHOWN_PIN_HINT = booleanPreferencesKey("has_shown_pin_hint")
         val SYNC_PROVIDER = stringPreferencesKey("sync_provider")
         val SYNC_ACCOUNT_EMAIL = stringPreferencesKey("sync_account_email")
+        val SYNC_PROBLEM = stringPreferencesKey("sync_problem")
         val SYNC_PASSPHRASE = stringPreferencesKey("sync_passphrase")
         val YANDEX_ACCESS_TOKEN = stringPreferencesKey("yandex_access_token")
         val LAST_SYNCED_AT = longPreferencesKey("last_synced_at")

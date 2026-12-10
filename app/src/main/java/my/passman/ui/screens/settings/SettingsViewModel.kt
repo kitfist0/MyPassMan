@@ -15,6 +15,7 @@ import my.passman.data.AppTheme
 import my.passman.data.RecordRepository
 import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
+import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
 import my.passman.sync.SyncResult
 import my.passman.sync.SyncScheduler
@@ -65,6 +66,7 @@ class SettingsViewModel @Inject constructor(
         val provider: SyncProvider,
         val accountEmail: String?,
         val lastSyncedAt: Long?,
+        val problem: SyncProblem?,
     )
 
     private data class AppearanceSettings(
@@ -84,7 +86,8 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.syncProvider,
             settingsRepository.syncAccountEmail,
             settingsRepository.lastSyncedAt,
-        ) { provider, accountEmail, lastSyncedAt -> SyncSettings(provider, accountEmail, lastSyncedAt) }
+            settingsRepository.syncProblem,
+        ) { provider, accountEmail, lastSyncedAt, problem -> SyncSettings(provider, accountEmail, lastSyncedAt, problem) }
 
     private val appearanceSettings: Flow<AppearanceSettings> =
         combine(
@@ -127,11 +130,11 @@ class SettingsViewModel @Inject constructor(
                 showSyncPassphraseDialog = dialogState.showSyncPassphraseDialog,
                 syncPassphraseMode = dialogState.syncPassphraseMode,
                 isSyncPassphraseWrong = dialogState.isSyncPassphraseWrong,
-                showResetBackupDialog = dialogState.showResetBackupDialog,
                 backupMode = dialogState.backupMode,
                 syncProvider = sync.provider,
                 syncAccountEmail = sync.accountEmail,
                 lastSyncedAt = sync.lastSyncedAt,
+                syncProblem = sync.problem,
             )
         }.stateIn(
             viewModelScope,
@@ -153,7 +156,6 @@ class SettingsViewModel @Inject constructor(
         val showSyncPassphraseDialog: Boolean = false,
         val syncPassphraseMode: SyncPassphraseMode = SyncPassphraseMode.NEW,
         val isSyncPassphraseWrong: Boolean = false,
-        val showResetBackupDialog: Boolean = false,
         val backupMode: BackupMode? = null,
     )
 
@@ -369,7 +371,7 @@ class SettingsViewModel @Inject constructor(
         _dialogState.update { it.copy(showSyncPassphraseDialog = false) }
         pendingSyncProvider = SyncProvider.NONE
         pendingSyncAccountEmail = null
-        // Set only when the dialog was reopened after a wrong passphrase: sync is already stored.
+        // Matters only when the dialog was reopened after a wrong passphrase or during a repair.
         viewModelScope.launch { abortSyncSetupIfPending() }
     }
 
@@ -380,6 +382,10 @@ class SettingsViewModel @Inject constructor(
 
     private var isSettingUpSync = false
     private var isSelectingAccount = false
+
+    // Set while the user relinks the current provider to fix a stuck sync: abandoning that must
+    // leave the existing link in place rather than roll it back like a fresh setup.
+    private var isRepairingSync = false
     private var pendingSyncProvider: SyncProvider = SyncProvider.NONE
     private var pendingSyncAccountEmail: String? = null
 
@@ -399,6 +405,30 @@ class SettingsViewModel @Inject constructor(
             isSelectingAccount = true
             viewModelScope.launch { requestAccount(provider) }
         }
+    }
+
+    /** Called when the user taps the sync problem shown in Settings. */
+    fun onSyncProblemClick() {
+        when (uiState.value.syncProblem) {
+            SyncProblem.AUTH_REQUIRED -> syncNow()
+            SyncProblem.INVALID_PASSPHRASE, SyncProblem.PASSPHRASE_UNAVAILABLE -> viewModelScope.launch { repairSync() }
+            null -> Unit
+        }
+    }
+
+    /**
+     * Relinks the current provider through the regular setup — account, then the passphrase dialog
+     * (asking for the existing backup's passphrase if there is one) — so the user can enter the
+     * passphrase the backup now uses, or replace the backup.
+     */
+    private suspend fun repairSync() {
+        val provider = settingsRepository.syncProvider.first()
+        if (provider == SyncProvider.NONE) return
+        isRepairingSync = true
+        pendingSyncProvider = provider
+        pendingSyncAccountEmail = null
+        isSelectingAccount = true
+        requestAccount(provider)
     }
 
     private suspend fun requestAccount(provider: SyncProvider) {
@@ -487,6 +517,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun abortAccountSelection() {
         isSelectingAccount = false
+        isRepairingSync = false
         pendingSyncProvider = SyncProvider.NONE
         pendingSyncAccountEmail = null
     }
@@ -552,16 +583,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun dismissResetBackupDialog() {
-        _dialogState.update { it.copy(showResetBackupDialog = false) }
-        viewModelScope.launch { abortSyncSetupIfPending() }
-    }
-
-    fun confirmResetBackup() {
-        _dialogState.update { it.copy(showResetBackupDialog = false) }
-        viewModelScope.launch { runResetBackup() }
-    }
-
     private suspend fun runResetBackup() {
         val result =
             when (settingsRepository.syncProvider.first()) {
@@ -614,6 +635,7 @@ class SettingsViewModel @Inject constructor(
     private fun finishSyncSetup() {
         if (isSettingUpSync) syncScheduler.enablePeriodicSync()
         isSettingUpSync = false
+        isRepairingSync = false
     }
 
     private suspend fun abortSyncSetupIfPending() {
@@ -622,10 +644,16 @@ class SettingsViewModel @Inject constructor(
             return
         }
         if (isSettingUpSync) {
-            syncScheduler.disablePeriodicSync()
-            settingsRepository.clearSyncState()
+            if (isRepairingSync) {
+                // Keep the link (it stays flagged as stuck) and its background sync.
+                syncScheduler.enablePeriodicSync()
+            } else {
+                syncScheduler.disablePeriodicSync()
+                settingsRepository.clearSyncState()
+            }
         }
         isSettingUpSync = false
+        isRepairingSync = false
     }
 
     private suspend fun runSync() {
@@ -670,7 +698,7 @@ class SettingsViewModel @Inject constructor(
                     // backup) right away. Background sync stays off until setup succeeds.
                     showSyncPassphraseDialog(SyncPassphraseMode.EXISTING, isWrong = true)
                 } else {
-                    _dialogState.update { it.copy(showResetBackupDialog = true) }
+                    repairSync()
                 }
 
             is SyncResult.Failed -> {

@@ -2,6 +2,7 @@ package my.passman.ui.screens.settings
 
 import my.passman.data.AppTheme
 import my.passman.data.SortOrder
+import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
 
 data class SettingsScreenState(
@@ -20,11 +21,11 @@ data class SettingsScreenState(
     val showSyncPassphraseDialog: Boolean = false,
     val syncPassphraseMode: SyncPassphraseMode = SyncPassphraseMode.NEW,
     val isSyncPassphraseWrong: Boolean = false,
-    val showResetBackupDialog: Boolean = false,
     val backupMode: BackupMode? = null,
     val syncProvider: SyncProvider = SyncProvider.NONE,
     val syncAccountEmail: String? = null,
     val lastSyncedAt: Long? = null,
+    val syncProblem: SyncProblem? = null,
 )
 
 enum class BackupMode {

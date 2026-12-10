@@ -24,6 +24,7 @@ import my.passman.data.AppTheme
 import my.passman.data.RecordRepository
 import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
+import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
 import my.passman.sync.SyncResult
 import my.passman.sync.SyncScheduler
@@ -65,6 +66,7 @@ class SettingsViewModelTest {
     private val syncProvider = MutableStateFlow(SyncProvider.NONE)
     private val syncAccountEmail = MutableStateFlow<String?>(null)
     private val lastSyncedAt = MutableStateFlow<Long?>(null)
+    private val syncProblem = MutableStateFlow<SyncProblem?>(null)
 
     private val settingsRepository =
         mockk<SettingsRepository>(relaxUnitFun = true) {
@@ -77,6 +79,7 @@ class SettingsViewModelTest {
             every { syncProvider } returns this@SettingsViewModelTest.syncProvider
             every { syncAccountEmail } returns this@SettingsViewModelTest.syncAccountEmail
             every { lastSyncedAt } returns this@SettingsViewModelTest.lastSyncedAt
+            every { syncProblem } returns this@SettingsViewModelTest.syncProblem
             coEvery { setSyncAccount(any(), any()) } answers {
                 this@SettingsViewModelTest.syncProvider.value = firstArg()
                 this@SettingsViewModelTest.syncAccountEmail.value = secondArg()
@@ -802,7 +805,6 @@ class SettingsViewModelTest {
                 assertTrue(vm.state.showSyncPassphraseDialog)
                 assertEquals(SyncPassphraseMode.EXISTING, vm.state.syncPassphraseMode)
                 assertTrue(vm.state.isSyncPassphraseWrong)
-                assertFalse(vm.state.showResetBackupDialog)
                 verify(exactly = 0) { syncScheduler.enablePeriodicSync() }
                 coVerify(exactly = 0) { settingsRepository.clearSyncState() }
             }
@@ -1051,9 +1053,15 @@ class SettingsViewModelTest {
             }
 
         @Test
-        fun invalidPassphrase_offersReset() =
+        fun invalidPassphrase_asksForTheBackupPassphrase() =
             runTest {
-                assertTrue(syncWith(SyncResult.InvalidPassphrase).state.showResetBackupDialog)
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+                coEvery { yandexSyncManager.hasRemoteBackup("token") } returns true
+
+                val vm = syncWith(SyncResult.InvalidPassphrase)
+
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                assertEquals(SyncPassphraseMode.EXISTING, vm.state.syncPassphraseMode)
             }
 
         @Test
@@ -1115,15 +1123,22 @@ class SettingsViewModelTest {
 
     @Nested
     inner class ResetBackup {
+        /** Goes through setup's "Forgot the passphrase?" path, the only way to reset the backup. */
         private fun TestScope.resetWith(
             provider: SyncProvider,
             result: SyncResult,
         ): SettingsViewModel {
-            syncProvider.value = provider
+            coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+            coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+            coEvery { googleSyncManager.hasRemoteBackup("token") } returns true
+            coEvery { yandexSyncManager.hasRemoteBackup("token") } returns true
             coEvery { googleSyncManager.resetRemoteBackup() } returns result
             coEvery { yandexSyncManager.resetRemoteBackup() } returns result
             return viewModel().also {
-                it.confirmResetBackup()
+                it.onSyncProviderSelected(provider)
+                advanceUntilIdle()
+                it.onForgotSyncPassphrase()
+                it.enableSync("new phrase")
                 advanceUntilIdle()
             }
         }
@@ -1131,9 +1146,8 @@ class SettingsViewModelTest {
         @Test
         fun google_success_showsToast() =
             runTest {
-                val vm = resetWith(SyncProvider.GOOGLE_DRIVE, SyncResult.Uploaded)
+                resetWith(SyncProvider.GOOGLE_DRIVE, SyncResult.Uploaded)
 
-                assertFalse(vm.state.showResetBackupDialog)
                 coVerify { googleSyncManager.resetRemoteBackup() }
                 assertEquals(toast(R.string.reset_backup_success), toasts())
             }
@@ -1162,15 +1176,137 @@ class SettingsViewModelTest {
 
                 assertEquals(listOf(SettingsEvent.RequestYandexLogin(yandexLoginIntent)), vm.events.drain())
             }
+    }
+
+    @Nested
+    inner class SyncProblemRepair {
+        @BeforeEach
+        fun linkGoogle() {
+            syncProvider.value = SyncProvider.GOOGLE_DRIVE
+            syncAccountEmail.value = "user@gmail.com"
+            coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+            coEvery { googleSyncManager.hasRemoteBackup("token") } returns true
+        }
 
         @Test
-        fun withoutProvider_doesNothing() =
+        fun problem_isExposedInState() =
             runTest {
-                resetWith(SyncProvider.NONE, SyncResult.Uploaded)
+                syncProblem.value = SyncProblem.INVALID_PASSPHRASE
 
-                assertTrue(toasts().isEmpty())
-                coVerify(exactly = 0) { googleSyncManager.resetRemoteBackup() }
-                coVerify(exactly = 0) { yandexSyncManager.resetRemoteBackup() }
+                assertEquals(SyncProblem.INVALID_PASSPHRASE, viewModel().state.syncProblem)
+            }
+
+        @Test
+        fun authRequired_syncsInteractively() =
+            runTest {
+                syncProblem.value = SyncProblem.AUTH_REQUIRED
+                coEvery { googleSyncManager.sync() } returns SyncResult.ConsentRequired(consentIntent)
+                val vm = viewModel()
+
+                vm.onSyncProblemClick()
+                advanceUntilIdle()
+
+                assertEquals(listOf(SettingsEvent.RequestDriveConsent(consentIntent)), vm.events.drain())
+            }
+
+        @Test
+        fun invalidPassphrase_relinksWithTheBackupPassphrase() =
+            runTest {
+                syncProblem.value = SyncProblem.INVALID_PASSPHRASE
+                coEvery { googleSyncManager.sync() } returns SyncResult.Merged
+                val vm = viewModel()
+
+                vm.onSyncProblemClick()
+                advanceUntilIdle()
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                assertEquals(SyncPassphraseMode.EXISTING, vm.state.syncPassphraseMode)
+
+                vm.enableSync("new device phrase")
+                advanceUntilIdle()
+
+                coVerify {
+                    settingsRepository.setSyncPassphrase("new device phrase")
+                    settingsRepository.setSyncAccount(SyncProvider.GOOGLE_DRIVE, "user@gmail.com")
+                }
+                coVerify(exactly = 0) { googleSyncManager.signOut() }
+                verify { syncScheduler.enablePeriodicSync() }
+                assertEquals(toast(R.string.sync_merged), toasts())
+            }
+
+        @Test
+        fun passphraseUnavailable_withoutBackup_asksForNewPassphrase() =
+            runTest {
+                syncProblem.value = SyncProblem.PASSPHRASE_UNAVAILABLE
+                coEvery { googleSyncManager.hasRemoteBackup("token") } returns false
+                val vm = viewModel()
+
+                vm.onSyncProblemClick()
+                advanceUntilIdle()
+
+                assertEquals(SyncPassphraseMode.NEW, vm.state.syncPassphraseMode)
+            }
+
+        @Test
+        fun cancellingBeforeEnteringPassphrase_keepsLink() =
+            runTest {
+                syncProblem.value = SyncProblem.INVALID_PASSPHRASE
+                val vm = viewModel()
+                vm.onSyncProblemClick()
+                advanceUntilIdle()
+
+                vm.dismissSyncPassphraseDialog()
+                advanceUntilIdle()
+
+                coVerify(exactly = 0) { settingsRepository.clearSyncState() }
+                verify(exactly = 0) { syncScheduler.disablePeriodicSync() }
+            }
+
+        @Test
+        fun cancellingAfterWrongPassphrase_keepsLinkAndBackgroundSync() =
+            runTest {
+                syncProblem.value = SyncProblem.INVALID_PASSPHRASE
+                coEvery { googleSyncManager.sync() } returns SyncResult.InvalidPassphrase
+                val vm = viewModel()
+                vm.onSyncProblemClick()
+                advanceUntilIdle()
+                vm.enableSync("still wrong")
+                advanceUntilIdle()
+                assertTrue(vm.state.isSyncPassphraseWrong)
+
+                vm.dismissSyncPassphraseDialog()
+                advanceUntilIdle()
+
+                coVerify(exactly = 0) { settingsRepository.clearSyncState() }
+                verify { syncScheduler.enablePeriodicSync() }
+            }
+
+        @Test
+        fun failedRepair_keepsLink() =
+            runTest {
+                syncProblem.value = SyncProblem.INVALID_PASSPHRASE
+                coEvery { googleSyncManager.sync() } returns SyncResult.Failed("offline")
+                val vm = viewModel()
+                vm.onSyncProblemClick()
+                advanceUntilIdle()
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                coVerify(exactly = 0) { settingsRepository.clearSyncState() }
+                verify { syncScheduler.enablePeriodicSync() }
+                assertEquals(toast(R.string.sync_error, "offline"), toasts())
+            }
+
+        @Test
+        fun noProblem_clickDoesNothing() =
+            runTest {
+                val vm = viewModel()
+
+                vm.onSyncProblemClick()
+                advanceUntilIdle()
+
+                coVerify(exactly = 0) { googleSyncManager.authorize() }
+                coVerify(exactly = 0) { googleSyncManager.sync() }
             }
     }
 }

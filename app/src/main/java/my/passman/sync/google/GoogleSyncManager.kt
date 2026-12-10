@@ -2,10 +2,12 @@ package my.passman.sync.google
 
 import kotlinx.coroutines.flow.first
 import my.passman.data.SettingsRepository
+import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
 import my.passman.data.VaultChangeTracker
 import my.passman.sync.SyncLock
 import my.passman.sync.SyncResult
+import my.passman.sync.recordSyncOutcome
 import my.passman.util.BackupManager
 import my.passman.util.runSuspendCatching
 import javax.crypto.BadPaddingException
@@ -41,11 +43,15 @@ class GoogleSyncManager @Inject constructor(
     /** Whether the account already holds a backup — decides how setup asks for the passphrase. */
     suspend fun hasRemoteBackup(accessToken: String): Boolean = driveApiClient.findBackupFile(accessToken) != null
 
-    suspend fun sync(): SyncResult = syncLock.withLock { syncLocked() }
+    suspend fun sync(): SyncResult = syncLock.withLock { syncLocked().also { settingsRepository.recordSyncOutcome(it) } }
 
     private suspend fun syncLocked(): SyncResult {
         if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return SyncResult.Disabled
-        val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
+        val passphrase =
+            settingsRepository.getSyncPassphrase() ?: run {
+                settingsRepository.setSyncProblem(SyncProblem.PASSPHRASE_UNAVAILABLE)
+                return SyncResult.Disabled
+            }
 
         // runSuspendCatching, not runCatching: the latter would turn coroutine cancellation
         // into SyncResult.Failed. The passphrase is wiped in `finally` (not `.also`) so it
@@ -70,7 +76,8 @@ class GoogleSyncManager @Inject constructor(
      * with the currently stored passphrase. Intended for when the user can no longer
      * remember the passphrase the remote backup was originally encrypted with.
      */
-    suspend fun resetRemoteBackup(): SyncResult = syncLock.withLock { resetRemoteBackupLocked() }
+    suspend fun resetRemoteBackup(): SyncResult =
+        syncLock.withLock { resetRemoteBackupLocked().also { settingsRepository.recordSyncOutcome(it) } }
 
     private suspend fun resetRemoteBackupLocked(): SyncResult {
         if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return SyncResult.Disabled

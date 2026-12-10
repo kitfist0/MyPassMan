@@ -145,9 +145,10 @@
     <string name="sync_passphrase_replace_title">Замена резервной копии</string>
     <string name="sync_passphrase_replace_message">Задайте новый пароль. Существующая резервная копия будет удалена и заменена данными с этого устройства — всё, что есть только в ней, будет потеряно.</string>
     <string name="sync_merged">Синхронизировано — объединено с копией в облаке</string>
+    <string name="sync_problem_invalid_passphrase">Резервная копия в облаке зашифрована другим паролем. Нажмите, чтобы ввести его.</string>
+    <string name="sync_problem_passphrase_unavailable">Пароль синхронизации больше не сохранён на этом устройстве. Нажмите, чтобы ввести его снова.</string>
+    <string name="sync_problem_auth_required">Доступ к облаку истёк. Нажмите, чтобы войти снова.</string>
     <string name="enable">Включить</string>
-    <string name="reset_backup_title">Забыли пароль резервной копии?</string>
-    <string name="reset_backup_text">Резервная копия в облаке зашифрована другим паролем. Вы можете удалить её и загрузить новую копию с этого устройства, либо отменить и попробовать другой пароль.</string>
     <string name="reset_backup_confirm">Удалить и начать заново</string>
     <string name="yandex_sign_in_failed">Ошибка входа в Яндекс</string>
     <string name="google_sign_in_failed">Ошибка входа в Google: %s</string>

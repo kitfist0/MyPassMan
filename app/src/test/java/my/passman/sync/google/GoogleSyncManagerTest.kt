@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import my.passman.data.Record
 import my.passman.data.SettingsRepository
+import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
 import my.passman.data.Tag
 import my.passman.data.VaultChangeTracker
@@ -323,6 +324,58 @@ class GoogleSyncManagerTest {
     }
 
     @Nested
+    inner class SyncProblems {
+        @Test
+        fun success_clearsProblem() =
+            runTest {
+                givenRemote(null)
+
+                manager.sync()
+
+                coVerify { settingsRepository.setSyncProblem(null) }
+            }
+
+        @Test
+        fun wrongPassphrase_isRecorded() =
+            runTest {
+                givenRemote(LAST_REMOTE + 1)
+                coEvery { backupManager.decryptPayload(any(), any()) } throws AEADBadTagException("tag mismatch")
+
+                manager.sync()
+
+                coVerify { settingsRepository.setSyncProblem(SyncProblem.INVALID_PASSPHRASE) }
+            }
+
+        @Test
+        fun unavailablePassphrase_isRecorded() =
+            runTest {
+                coEvery { settingsRepository.getSyncPassphrase() } returns null
+
+                assertEquals(SyncResult.Disabled, manager.sync())
+                coVerify { settingsRepository.setSyncProblem(SyncProblem.PASSPHRASE_UNAVAILABLE) }
+            }
+
+        @Test
+        fun authRequired_isRecorded() =
+            runTest {
+                coEvery { authManager.authorize() } returns GoogleDriveAuthResult.ConsentRequired(pendingIntent)
+
+                assertEquals(SyncResult.ConsentRequired(pendingIntent), manager.sync())
+                coVerify { settingsRepository.setSyncProblem(SyncProblem.AUTH_REQUIRED) }
+            }
+
+        @Test
+        fun transientFailure_leavesProblemAsIs() =
+            runTest {
+                coEvery { apiClient.findBackupFile(TOKEN) } throws IOException("offline")
+
+                manager.sync()
+
+                coVerify(exactly = 0) { settingsRepository.setSyncProblem(any()) }
+            }
+    }
+
+    @Nested
     inner class ResetRemoteBackup {
         @Test
         fun stampsUploadAsNewContent() =
@@ -334,6 +387,7 @@ class GoogleSyncManagerTest {
                     changeTracker.recordChange(any<suspend () -> Unit>())
                     apiClient.uploadBackup(TOKEN, null, ENCRYPTED_LOCAL, LAST_LOCAL)
                 }
+                coVerify { settingsRepository.setSyncProblem(null) }
             }
 
         @Test

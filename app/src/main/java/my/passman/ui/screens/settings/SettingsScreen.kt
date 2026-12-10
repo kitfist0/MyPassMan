@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
@@ -50,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.AppTheme
 import my.passman.data.SortOrder
+import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
 import my.passman.ui.components.HintBanner
 import my.passman.util.BiometricAuthenticator
@@ -507,29 +510,6 @@ fun SettingsScreen(
         }
     }
 
-    if (state.showResetBackupDialog) {
-        SettingsDialog(
-            title = stringResource(R.string.reset_backup_title),
-            onDismissRequest = { viewModel.dismissResetBackupDialog() },
-            actions = {
-                TextButton(onClick = { viewModel.dismissResetBackupDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-                TextButton(
-                    onClick = { viewModel.confirmResetBackup() },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text(stringResource(R.string.reset_backup_confirm))
-                }
-            },
-        ) {
-            Text(
-                text = stringResource(R.string.reset_backup_text),
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-        }
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -857,6 +837,44 @@ private fun SyncSettingsCard(
                 )
             }
         }
+        state.syncProblem?.takeIf { isSyncEnabled }?.let { problem ->
+            SyncProblemRow(problem = problem, onClick = { viewModel.onSyncProblemClick() })
+        }
+    }
+}
+
+@Composable
+private fun SyncProblemRow(
+    problem: SyncProblem,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text =
+                stringResource(
+                    when (problem) {
+                        SyncProblem.INVALID_PASSPHRASE -> R.string.sync_problem_invalid_passphrase
+                        SyncProblem.PASSPHRASE_UNAVAILABLE -> R.string.sync_problem_passphrase_unavailable
+                        SyncProblem.AUTH_REQUIRED -> R.string.sync_problem_auth_required
+                    },
+                ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
     }
 }
 

@@ -145,9 +145,10 @@
     <string name="sync_passphrase_replace_title">Replace Cloud Backup</string>
     <string name="sync_passphrase_replace_message">Set a new passphrase. The existing backup will be deleted and replaced with the data on this device — anything only in that backup will be lost.</string>
     <string name="sync_merged">Synced — merged with the backup in the cloud</string>
+    <string name="sync_problem_invalid_passphrase">The cloud backup is encrypted with a different passphrase. Tap to enter it.</string>
+    <string name="sync_problem_passphrase_unavailable">The sync passphrase is no longer stored on this device. Tap to enter it again.</string>
+    <string name="sync_problem_auth_required">Cloud access has expired. Tap to sign in again.</string>
     <string name="enable">Enable</string>
-    <string name="reset_backup_title">Forgot the backup password?</string>
-    <string name="reset_backup_text">The backup in the cloud was encrypted with a different password. You can delete it and upload a fresh copy from this device, or cancel and try a different password.</string>
     <string name="reset_backup_confirm">Delete &amp; Start Over</string>
     <string name="yandex_sign_in_failed">Yandex sign-in failed</string>
     <string name="google_sign_in_failed">Google sign-in failed: %s</string>
