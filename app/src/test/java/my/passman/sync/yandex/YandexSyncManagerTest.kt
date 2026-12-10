@@ -12,6 +12,7 @@ import my.passman.data.SettingsRepository
 import my.passman.data.SyncProvider
 import my.passman.data.Tag
 import my.passman.data.VaultChangeTracker
+import my.passman.sync.SyncLock
 import my.passman.sync.SyncResult
 import my.passman.util.BackupManager
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -50,6 +51,7 @@ class YandexSyncManagerTest {
             settingsRepository = settingsRepository,
             yandexAuthManager = authManager,
             yandexDiskApiClient = apiClient,
+            syncLock = SyncLock(),
         )
 
     @BeforeEach

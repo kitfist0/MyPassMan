@@ -33,6 +33,26 @@ class GoogleDriveApiClientTest {
             assertNull(client.getAccountEmail("token"))
         }
 
+    @Test
+    fun findBackupFile_withDuplicates_picksNewestContent() =
+        runTest {
+            val files =
+                """{"files":[
+                    {"id":"old","appProperties":{"contentTimestamp":"100"}},
+                    {"id":"new","appProperties":{"contentTimestamp":"300"}},
+                    {"id":"unstamped"}
+                ]}"""
+
+            assertEquals(RemoteBackupFile("new", 300L), clientReturning(files).findBackupFile("token"))
+            assertEquals(3, clientReturning(files).findBackupFiles("token").size)
+        }
+
+    @Test
+    fun findBackupFile_none_returnsNull() =
+        runTest {
+            assertNull(clientReturning("""{"files":[]}""").findBackupFile("token"))
+        }
+
     private fun clientReturning(responseBody: String): GoogleDriveApiClient {
         val response =
             MockLowLevelHttpResponse()

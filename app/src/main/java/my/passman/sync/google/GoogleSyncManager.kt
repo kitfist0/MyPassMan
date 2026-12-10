@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.first
 import my.passman.data.SettingsRepository
 import my.passman.data.SyncProvider
 import my.passman.data.VaultChangeTracker
+import my.passman.sync.SyncLock
 import my.passman.sync.SyncResult
 import my.passman.util.BackupManager
 import my.passman.util.runSuspendCatching
@@ -26,6 +27,7 @@ class GoogleSyncManager @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val driveAuthManager: GoogleDriveAuthManager,
     private val driveApiClient: GoogleDriveApiClient,
+    private val syncLock: SyncLock,
 ) {
     suspend fun signOut() {
         driveAuthManager.signOut()
@@ -39,7 +41,9 @@ class GoogleSyncManager @Inject constructor(
     /** Whether the account already holds a backup — decides how setup asks for the passphrase. */
     suspend fun hasRemoteBackup(accessToken: String): Boolean = driveApiClient.findBackupFile(accessToken) != null
 
-    suspend fun sync(): SyncResult {
+    suspend fun sync(): SyncResult = syncLock.withLock { syncLocked() }
+
+    private suspend fun syncLocked(): SyncResult {
         if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return SyncResult.Disabled
         val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
 
@@ -66,7 +70,9 @@ class GoogleSyncManager @Inject constructor(
      * with the currently stored passphrase. Intended for when the user can no longer
      * remember the passphrase the remote backup was originally encrypted with.
      */
-    suspend fun resetRemoteBackup(): SyncResult {
+    suspend fun resetRemoteBackup(): SyncResult = syncLock.withLock { resetRemoteBackupLocked() }
+
+    private suspend fun resetRemoteBackupLocked(): SyncResult {
         if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return SyncResult.Disabled
         val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
 
@@ -78,7 +84,7 @@ class GoogleSyncManager @Inject constructor(
                 when (val authResult = driveAuthManager.authorize()) {
                     is GoogleDriveAuthResult.Authorized -> {
                         val accessToken = authResult.accessToken
-                        driveApiClient.findBackupFile(accessToken)?.let { remoteFile ->
+                        driveApiClient.findBackupFiles(accessToken).forEach { remoteFile ->
                             driveApiClient.deleteBackup(accessToken, remoteFile.id)
                         }
                         val localChangedAt = changeTracker.changedAt()

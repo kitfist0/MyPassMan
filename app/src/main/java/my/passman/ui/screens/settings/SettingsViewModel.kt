@@ -502,9 +502,11 @@ class SettingsViewModel @Inject constructor(
             if (settingsRepository.syncProvider.first() == SyncProvider.GOOGLE_DRIVE && provider != SyncProvider.GOOGLE_DRIVE) {
                 googleSyncManager.signOut()
             }
+            // Background sync from a previous link must not run against the new account before
+            // its first sync has settled; [finishSyncSetup] turns it back on.
+            syncScheduler.disablePeriodicSync()
             settingsRepository.setSyncPassphrase(passphrase)
             settingsRepository.setSyncAccount(provider, accountEmail)
-            syncScheduler.enablePeriodicSync()
             isSettingUpSync = true
             if (mode == SyncPassphraseMode.REPLACE) runResetBackup() else runSync()
         }
@@ -575,7 +577,7 @@ class SettingsViewModel @Inject constructor(
                 _events.send(SettingsEvent.RequestYandexLogin(yandexAuthManager.loginIntent))
 
             is SyncResult.Uploaded -> {
-                isSettingUpSync = false
+                finishSyncSetup()
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.reset_backup_success)))
             }
 
@@ -608,6 +610,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** The first sync of a new link went through: from now on, sync in the background too. */
+    private fun finishSyncSetup() {
+        if (isSettingUpSync) syncScheduler.enablePeriodicSync()
+        isSettingUpSync = false
+    }
+
     private suspend fun abortSyncSetupIfPending() {
         if (isSelectingAccount) {
             abortAccountSelection()
@@ -635,22 +643,22 @@ class SettingsViewModel @Inject constructor(
                 _events.send(SettingsEvent.RequestYandexLogin(yandexAuthManager.loginIntent))
 
             is SyncResult.Uploaded -> {
-                isSettingUpSync = false
+                finishSyncSetup()
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_uploaded)))
             }
 
             is SyncResult.Downloaded -> {
-                isSettingUpSync = false
+                finishSyncSetup()
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_downloaded)))
             }
 
             is SyncResult.Merged -> {
-                isSettingUpSync = false
+                finishSyncSetup()
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_merged)))
             }
 
             is SyncResult.UpToDate -> {
-                isSettingUpSync = false
+                finishSyncSetup()
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_up_to_date)))
             }
 
@@ -659,8 +667,7 @@ class SettingsViewModel @Inject constructor(
             is SyncResult.InvalidPassphrase ->
                 if (isSettingUpSync) {
                     // Still setting up: let the user retry the passphrase (or choose to replace the
-                    // backup) right away. Pause background sync so it won't keep hitting the wrong one.
-                    syncScheduler.disablePeriodicSync()
+                    // backup) right away. Background sync stays off until setup succeeds.
                     showSyncPassphraseDialog(SyncPassphraseMode.EXISTING, isWrong = true)
                 } else {
                     _dialogState.update { it.copy(showResetBackupDialog = true) }

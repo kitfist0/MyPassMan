@@ -47,7 +47,14 @@ class GoogleDriveApiClient @Inject constructor(
                 ?.takeIf { it.isNotBlank() }
         }
 
-    suspend fun findBackupFile(accessToken: String): RemoteBackupFile? =
+    /**
+     * The backup to sync with. Drive allows several files with one name, and two passes that each
+     * found none could both create one; the newest content is the one the other devices sync with.
+     */
+    suspend fun findBackupFile(accessToken: String): RemoteBackupFile? = findBackupFiles(accessToken).maxByOrNull { it.contentTimestamp }
+
+    /** Every backup file, duplicates included. */
+    suspend fun findBackupFiles(accessToken: String): List<RemoteBackupFile> =
         withContext(Dispatchers.IO) {
             val result =
                 driveService(accessToken)
@@ -56,14 +63,15 @@ class GoogleDriveApiClient @Inject constructor(
                     .setSpaces("appDataFolder")
                     .setQ("name = '$FILE_NAME' and trashed = false")
                     .setFields("files(id,appProperties)")
-                    .setPageSize(1)
+                    .setPageSize(MAX_BACKUP_FILES)
                     .execute()
 
-            val file = result.files?.firstOrNull() ?: return@withContext null
-            RemoteBackupFile(
-                id = file.id,
-                contentTimestamp = file.appProperties?.get("contentTimestamp")?.toLongOrNull() ?: 0L,
-            )
+            result.files.orEmpty().map { file ->
+                RemoteBackupFile(
+                    id = file.id,
+                    contentTimestamp = file.appProperties?.get("contentTimestamp")?.toLongOrNull() ?: 0L,
+                )
+            }
         }
 
     suspend fun uploadBackup(
@@ -119,5 +127,6 @@ class GoogleDriveApiClient @Inject constructor(
 
     private companion object {
         const val FILE_NAME = "backup.pman"
+        const val MAX_BACKUP_FILES = 100
     }
 }

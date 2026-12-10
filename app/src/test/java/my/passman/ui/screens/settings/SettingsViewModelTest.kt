@@ -803,7 +803,7 @@ class SettingsViewModelTest {
                 assertEquals(SyncPassphraseMode.EXISTING, vm.state.syncPassphraseMode)
                 assertTrue(vm.state.isSyncPassphraseWrong)
                 assertFalse(vm.state.showResetBackupDialog)
-                verify { syncScheduler.disablePeriodicSync() }
+                verify(exactly = 0) { syncScheduler.enablePeriodicSync() }
                 coVerify(exactly = 0) { settingsRepository.clearSyncState() }
             }
 
@@ -825,7 +825,7 @@ class SettingsViewModelTest {
                 assertFalse(vm.state.isSyncPassphraseWrong)
                 coVerify { settingsRepository.setSyncPassphrase("right") }
                 coVerify(exactly = 2) { settingsRepository.setSyncAccount(SyncProvider.GOOGLE_DRIVE, "user@gmail.com") }
-                verify(exactly = 2) { syncScheduler.enablePeriodicSync() }
+                verify(exactly = 1) { syncScheduler.enablePeriodicSync() }
                 assertEquals(toast(R.string.sync_merged), toasts())
             }
 
@@ -870,6 +870,30 @@ class SettingsViewModelTest {
                 }
                 coVerify(exactly = 0) { yandexSyncManager.sync() }
                 assertEquals(toast(R.string.reset_backup_success), toasts())
+            }
+
+        @Test
+        fun setup_pausesBackgroundSyncUntilFirstSyncSucceeds() =
+            runTest {
+                syncProvider.value = SyncProvider.YANDEX_DISK
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.sync() } returns SyncResult.ConsentRequired(consentIntent)
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                verify { syncScheduler.disablePeriodicSync() }
+                verify(exactly = 0) { syncScheduler.enablePeriodicSync() }
+
+                coEvery { googleSyncManager.sync() } returns SyncResult.Uploaded
+                vm.onDriveConsentResult(granted = true)
+                advanceUntilIdle()
+
+                verify(exactly = 1) { syncScheduler.enablePeriodicSync() }
             }
 
         @Test

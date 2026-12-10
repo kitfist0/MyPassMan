@@ -13,6 +13,7 @@ import my.passman.data.SettingsRepository
 import my.passman.data.SyncProvider
 import my.passman.data.Tag
 import my.passman.data.VaultChangeTracker
+import my.passman.sync.SyncLock
 import my.passman.sync.SyncResult
 import my.passman.util.BackupManager
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -52,6 +53,7 @@ class GoogleSyncManagerTest {
             settingsRepository = settingsRepository,
             driveAuthManager = authManager,
             driveApiClient = apiClient,
+            syncLock = SyncLock(),
         )
 
     @BeforeEach
@@ -67,7 +69,9 @@ class GoogleSyncManagerTest {
     }
 
     private fun givenRemote(contentTimestamp: Long?) {
-        coEvery { apiClient.findBackupFile(TOKEN) } returns contentTimestamp?.let { RemoteBackupFile(FILE_ID, it) }
+        val remote = contentTimestamp?.let { RemoteBackupFile(FILE_ID, it) }
+        coEvery { apiClient.findBackupFile(TOKEN) } returns remote
+        coEvery { apiClient.findBackupFiles(TOKEN) } returns listOfNotNull(remote)
     }
 
     private fun assertPassphraseWiped() = assertTrue(passphrase.all { it == '\u0000' })
@@ -349,6 +353,20 @@ class GoogleSyncManagerTest {
                     settingsRepository.recordSyncSuccess(localChangedAt = LAST_LOCAL, contentTimestamp = LAST_LOCAL)
                 }
                 assertPassphraseWiped()
+            }
+
+        @Test
+        fun duplicateBackups_areAllDeleted() =
+            runTest {
+                coEvery { apiClient.findBackupFiles(TOKEN) } returns
+                    listOf(RemoteBackupFile(FILE_ID, LAST_REMOTE), RemoteBackupFile("duplicate-id", LAST_LOCAL))
+
+                assertEquals(SyncResult.Uploaded, manager.resetRemoteBackup())
+                coVerify {
+                    apiClient.deleteBackup(TOKEN, FILE_ID)
+                    apiClient.deleteBackup(TOKEN, "duplicate-id")
+                }
+                verifyUploaded(existingFileId = null, localChangedAt = LAST_LOCAL)
             }
 
         @Test
