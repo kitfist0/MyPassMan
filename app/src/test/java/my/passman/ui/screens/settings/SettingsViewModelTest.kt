@@ -1176,6 +1176,64 @@ class SettingsViewModelTest {
 
                 assertEquals(listOf(SettingsEvent.RequestYandexLogin(yandexLoginIntent)), vm.events.drain())
             }
+
+        @Test
+        fun consentGranted_resumesResetNotSync() =
+            runTest {
+                val vm = resetWith(SyncProvider.GOOGLE_DRIVE, SyncResult.ConsentRequired(consentIntent))
+                coEvery { googleSyncManager.resetRemoteBackup() } returns SyncResult.Uploaded
+
+                vm.onDriveConsentResult(granted = true)
+                advanceUntilIdle()
+
+                coVerify(exactly = 2) { googleSyncManager.resetRemoteBackup() }
+                coVerify(exactly = 0) { googleSyncManager.sync() }
+                verify { syncScheduler.enablePeriodicSync() }
+                assertEquals(toast(R.string.reset_backup_success), toasts())
+            }
+
+        @Test
+        fun yandexLogin_resumesResetNotSync() =
+            runTest {
+                every { yandexAuthManager.parseLoginResult(null) } returns YandexLoginResult.Authorized("new token")
+                val vm = resetWith(SyncProvider.YANDEX_DISK, SyncResult.LoginRequired)
+                coEvery { yandexSyncManager.resetRemoteBackup() } returns SyncResult.Uploaded
+
+                vm.onYandexLoginResult(null)
+                advanceUntilIdle()
+
+                coVerify { yandexAuthManager.saveToken("new token") }
+                coVerify(exactly = 2) { yandexSyncManager.resetRemoteBackup() }
+                coVerify(exactly = 0) { yandexSyncManager.sync() }
+                assertEquals(toast(R.string.reset_backup_success), toasts())
+            }
+
+        @Test
+        fun consentDenied_abandonsResetAndSetup() =
+            runTest {
+                val vm = resetWith(SyncProvider.GOOGLE_DRIVE, SyncResult.ConsentRequired(consentIntent))
+
+                vm.onDriveConsentResult(granted = false)
+                advanceUntilIdle()
+
+                coVerify(exactly = 1) { googleSyncManager.resetRemoteBackup() }
+                coVerify { settingsRepository.clearSyncState() }
+            }
+
+        @Test
+        fun laterSignIn_afterAbandonedReset_syncsNormally() =
+            runTest {
+                val vm = resetWith(SyncProvider.GOOGLE_DRIVE, SyncResult.ConsentRequired(consentIntent))
+                vm.onDriveConsentResult(granted = false)
+                advanceUntilIdle()
+                coEvery { googleSyncManager.sync() } returns SyncResult.UpToDate
+
+                vm.onDriveConsentResult(granted = true)
+                advanceUntilIdle()
+
+                coVerify(exactly = 1) { googleSyncManager.resetRemoteBackup() }
+                coVerify(exactly = 1) { googleSyncManager.sync() }
+            }
     }
 
     @Nested

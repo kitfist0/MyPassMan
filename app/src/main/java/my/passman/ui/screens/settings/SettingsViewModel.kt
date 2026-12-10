@@ -386,6 +386,10 @@ class SettingsViewModel @Inject constructor(
     // Set while the user relinks the current provider to fix a stuck sync: abandoning that must
     // leave the existing link in place rather than roll it back like a fresh setup.
     private var isRepairingSync = false
+
+    // Set while a backup reset waits for the user to sign in or grant access: once they have, the
+    // reset must go on — a plain sync would try to open the old backup with the new passphrase.
+    private var isResettingBackup = false
     private var pendingSyncProvider: SyncProvider = SyncProvider.NONE
     private var pendingSyncAccountEmail: String? = null
 
@@ -539,7 +543,8 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setSyncPassphrase(passphrase)
             settingsRepository.setSyncAccount(provider, accountEmail)
             isSettingUpSync = true
-            if (mode == SyncPassphraseMode.REPLACE) runResetBackup() else runSync()
+            isResettingBackup = mode == SyncPassphraseMode.REPLACE
+            resumeSync()
         }
     }
 
@@ -578,9 +583,14 @@ class SettingsViewModel @Inject constructor(
             if (isSelectingAccount) {
                 onYandexAccountAuthorized(accessToken)
             } else {
-                runSync()
+                resumeSync()
             }
         }
+    }
+
+    /** Runs the pass the user is waiting for: the pending backup reset, if any, or else a sync. */
+    private suspend fun resumeSync() {
+        if (isResettingBackup) runResetBackup() else runSync()
     }
 
     private suspend fun runResetBackup() {
@@ -607,7 +617,7 @@ class SettingsViewModel @Inject constructor(
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.reset_backup_error, result.message.toString())))
             }
 
-            else -> Unit
+            else -> isResettingBackup = false
         }
     }
 
@@ -623,7 +633,7 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
             if (granted) {
-                runSync()
+                resumeSync()
             } else {
                 abortSyncSetupIfPending()
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.google_drive_access_denied)))
@@ -636,6 +646,7 @@ class SettingsViewModel @Inject constructor(
         if (isSettingUpSync) syncScheduler.enablePeriodicSync()
         isSettingUpSync = false
         isRepairingSync = false
+        isResettingBackup = false
     }
 
     private suspend fun abortSyncSetupIfPending() {
@@ -654,6 +665,7 @@ class SettingsViewModel @Inject constructor(
         }
         isSettingUpSync = false
         isRepairingSync = false
+        isResettingBackup = false
     }
 
     private suspend fun runSync() {
