@@ -159,4 +159,21 @@
     <string name="sync_downloaded">Синхронизировано — загружено из облака</string>
     <string name="sync_up_to_date">Уже актуально</string>
     <string name="sync_error">Ошибка синхронизации: %s</string>
+    <string name="sync_settings_off_message">Синхронизируйте записи между устройствами через своё облачное хранилище. Данные шифруются на этом устройстве перед загрузкой.</string>
+    <string name="sync_settings_connect">Подключить облако</string>
+    <string name="sync_settings_provider">Облако и аккаунт</string>
+    <string name="sync_settings_change_passphrase">Сменить пароль синхронизации</string>
+    <string name="sync_settings_disable">Отключить синхронизацию</string>
+    <string name="sync_settings_delete_backup">Удалить копию из облака</string>
+    <string name="sync_passphrase_change_title">Смена пароля синхронизации</string>
+    <string name="sync_passphrase_change_message">Резервная копия в облаке будет создана заново с этого устройства под новым паролем. Изменения с других устройств, которые ещё не синхронизированы, будут потеряны, а другие устройства попросят ввести новый пароль.</string>
+    <string name="sync_passphrase_change_confirm">Сменить</string>
+    <string name="sync_passphrase_changed">Пароль изменён — копия загружена заново</string>
+    <string name="sync_passphrase_change_error">Не удалось сменить пароль: %s</string>
+    <string name="disable_sync_title">Отключить синхронизацию?</string>
+    <string name="disable_sync_text">Синхронизация на этом устройстве остановится. Копия останется в облаке, и позже к ней можно будет подключиться с её паролем.</string>
+    <string name="delete_backup_title">Удалить копию из облака?</string>
+    <string name="delete_backup_text">Резервная копия будет удалена из облака, а синхронизация на этом устройстве отключена. Записи на этом устройстве останутся. Другие устройства, где синхронизация включена, снова загрузят свою копию, поэтому сначала отключите её там.</string>
+    <string name="delete_backup_success">Копия в облаке удалена, синхронизация отключена</string>
+    <string name="delete_backup_error">Не удалось удалить копию: %s</string>
 </resources>

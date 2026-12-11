@@ -159,4 +159,21 @@
     <string name="sync_downloaded">Synced — downloaded from the cloud</string>
     <string name="sync_up_to_date">Already up to date</string>
     <string name="sync_error">Sync failed: %s</string>
+    <string name="sync_settings_off_message">Keep your records in step across devices through your own cloud storage. They are encrypted on this device before they are uploaded.</string>
+    <string name="sync_settings_connect">Connect a cloud</string>
+    <string name="sync_settings_provider">Cloud and account</string>
+    <string name="sync_settings_change_passphrase">Change sync passphrase</string>
+    <string name="sync_settings_disable">Turn off sync</string>
+    <string name="sync_settings_delete_backup">Delete cloud backup</string>
+    <string name="sync_passphrase_change_title">Change Sync Passphrase</string>
+    <string name="sync_passphrase_change_message">The cloud backup will be made again from this device under the new passphrase. Changes from other devices that have not synced yet will be lost, and other devices will ask for the new passphrase.</string>
+    <string name="sync_passphrase_change_confirm">Change</string>
+    <string name="sync_passphrase_changed">Passphrase changed — backup uploaded again</string>
+    <string name="sync_passphrase_change_error">Couldn\'t change the passphrase: %s</string>
+    <string name="disable_sync_title">Turn Off Sync?</string>
+    <string name="disable_sync_text">Sync stops on this device. The backup stays in the cloud, and you can connect to it again later with its passphrase.</string>
+    <string name="delete_backup_title">Delete Cloud Backup?</string>
+    <string name="delete_backup_text">The backup is deleted from the cloud and sync is turned off on this device. Records on this device stay. Other devices that still sync will upload their copy again, so turn sync off there first.</string>
+    <string name="delete_backup_success">Cloud backup deleted, sync turned off</string>
+    <string name="delete_backup_error">Couldn\'t delete the backup: %s</string>
 </resources>

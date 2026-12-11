@@ -14,6 +14,9 @@ sealed class SyncResult {
     // they were merged and the result uploaded.
     data object Merged : SyncResult()
 
+    // The cloud backup was deleted on request; nothing was synced.
+    data object BackupDeleted : SyncResult()
+
     data object Disabled : SyncResult()
 
     data class ConsentRequired(

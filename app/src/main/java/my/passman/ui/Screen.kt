@@ -13,6 +13,8 @@ sealed class Screen {
 
     data object Settings : Screen()
 
+    data object SyncSettings : Screen()
+
     data object Tags : Screen()
 
     data class Pin(

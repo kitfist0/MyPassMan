@@ -103,6 +103,26 @@ class YandexSyncManager @Inject constructor(
         }
     }
 
+    /**
+     * Deletes the remote backup without touching the vault. Needs no passphrase. Sync stays
+     * linked: the caller unlinks it, or the next pass uploads a new backup.
+     */
+    suspend fun deleteRemoteBackup(): SyncResult =
+        syncLock.withLock {
+            if (settingsRepository.syncProvider.first() != SyncProvider.YANDEX_DISK) return@withLock SyncResult.Disabled
+            runSuspendCatching {
+                when (val authResult = yandexAuthManager.authorize()) {
+                    is YandexAuthResult.Authorized -> {
+                        yandexDiskApiClient.deleteBackup(authResult.accessToken)
+                        SyncResult.BackupDeleted
+                    }
+                    YandexAuthResult.LoginRequired -> SyncResult.LoginRequired
+                }
+            }.getOrElse { e ->
+                if (e is YandexUnauthorizedException) SyncResult.LoginRequired else SyncResult.Failed(e.message)
+            }
+        }
+
     private suspend fun performSync(
         accessToken: String,
         passphrase: CharArray,

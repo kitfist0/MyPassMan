@@ -1,0 +1,363 @@
+package my.passman.ui.screens.settings
+
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.AddLink
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import my.passman.R
+import my.passman.data.SyncProvider
+import my.passman.util.PasswordValidator
+
+/** The cloud sync page: the provider and account, syncing, the passphrase and the cloud backup. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SyncSettingsScreen(
+    viewModel: SyncSettingsViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    BackHandler { onBack() }
+
+    val driveConsentLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.StartIntentSenderForResult(),
+        ) { result ->
+            viewModel.onDriveConsentResult(result.resultCode == Activity.RESULT_OK)
+        }
+
+    val yandexLoginLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult(),
+        ) { result ->
+            viewModel.onYandexLoginResult(result.data)
+        }
+
+    LaunchedEffect(viewModel) {
+        for (event in viewModel.events) {
+            when (event) {
+                is SyncSettingsViewModel.SyncSettingsEvent.RequestDriveConsent ->
+                    driveConsentLauncher.launch(
+                        IntentSenderRequest.Builder(event.pendingIntent.intentSender).build(),
+                    )
+
+                is SyncSettingsViewModel.SyncSettingsEvent.RequestYandexLogin ->
+                    yandexLoginLauncher.launch(event.intent)
+            }
+        }
+    }
+
+    if (state.showSyncPassphraseDialog) {
+        val mode = state.syncPassphraseMode
+        var passphrase by remember(mode) { mutableStateOf("") }
+        var passphraseVisible by remember { mutableStateOf(false) }
+        // An existing backup's passphrase predates nothing we can check, so only a new one is validated.
+        val isNewPassphrase = mode != SyncPassphraseMode.EXISTING
+        val missingRequirements = remember(passphrase) { PasswordValidator.validate(passphrase) }
+        val canConfirm = if (isNewPassphrase) missingRequirements.isEmpty() else passphrase.isNotEmpty()
+
+        SettingsDialog(
+            title =
+                stringResource(
+                    when (mode) {
+                        SyncPassphraseMode.NEW -> R.string.sync_passphrase_title
+                        SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_title
+                        SyncPassphraseMode.REPLACE -> R.string.sync_passphrase_replace_title
+                        SyncPassphraseMode.CHANGE -> R.string.sync_passphrase_change_title
+                    },
+                ),
+            onDismissRequest = { viewModel.dismissSyncPassphraseDialog() },
+            actions = {
+                TextButton(onClick = { viewModel.dismissSyncPassphraseDialog() }) {
+                    Text(stringResource(R.string.cancel))
+                }
+                TextButton(
+                    enabled = canConfirm,
+                    onClick = { viewModel.enableSync(passphrase) },
+                    colors =
+                        if (mode == SyncPassphraseMode.REPLACE || mode == SyncPassphraseMode.CHANGE) {
+                            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        } else {
+                            ButtonDefaults.textButtonColors()
+                        },
+                ) {
+                    Text(
+                        stringResource(
+                            when (mode) {
+                                SyncPassphraseMode.NEW -> R.string.enable
+                                SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_confirm
+                                SyncPassphraseMode.REPLACE -> R.string.reset_backup_confirm
+                                SyncPassphraseMode.CHANGE -> R.string.sync_passphrase_change_confirm
+                            },
+                        ),
+                    )
+                }
+            },
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                Text(
+                    stringResource(
+                        when (mode) {
+                            SyncPassphraseMode.NEW -> R.string.sync_passphrase_message
+                            SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_message
+                            SyncPassphraseMode.REPLACE -> R.string.sync_passphrase_replace_message
+                            SyncPassphraseMode.CHANGE -> R.string.sync_passphrase_change_message
+                        },
+                    ),
+                )
+                if (isNewPassphrase) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    PasswordRequirementsList(missingRequirements)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it },
+                    label = { Text(stringResource(R.string.label_secret)) },
+                    visualTransformation = if (passphraseVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        val image = if (passphraseVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
+                        val description =
+                            if (passphraseVisible) {
+                                stringResource(R.string.hide_secret)
+                            } else {
+                                stringResource(R.string.show_secret)
+                            }
+                        IconButton(onClick = { passphraseVisible = !passphraseVisible }) {
+                            Icon(imageVector = image, contentDescription = description)
+                        }
+                    },
+                    supportingText =
+                        if (state.isSyncPassphraseWrong) {
+                            { Text(stringResource(R.string.sync_passphrase_wrong)) }
+                        } else {
+                            null
+                        },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    isError =
+                        state.isSyncPassphraseWrong ||
+                            (isNewPassphrase && passphrase.isNotEmpty() && missingRequirements.isNotEmpty()),
+                )
+                if (mode == SyncPassphraseMode.EXISTING) {
+                    TextButton(
+                        onClick = { viewModel.onForgotSyncPassphrase() },
+                        contentPadding = PaddingValues(horizontal = 0.dp),
+                    ) {
+                        Text(stringResource(R.string.sync_passphrase_forgot))
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.showSyncProviderDialog) {
+        SettingsDialog(
+            title = stringResource(R.string.select_sync_provider),
+            onDismissRequest = { viewModel.dismissSyncProviderDialog() },
+            actions = {
+                TextButton(onClick = { viewModel.dismissSyncProviderDialog() }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        ) {
+            Column {
+                SettingsOptionRow(
+                    label = stringResource(R.string.sync_provider_google_drive),
+                    selected = state.syncProvider == SyncProvider.GOOGLE_DRIVE,
+                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE) },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.sync_provider_yandex_disk),
+                    selected = state.syncProvider == SyncProvider.YANDEX_DISK,
+                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.YANDEX_DISK) },
+                )
+            }
+        }
+    }
+
+    if (state.showDisableSyncDialog) {
+        SettingsDialog(
+            title = stringResource(R.string.disable_sync_title),
+            onDismissRequest = { viewModel.dismissDisableSyncDialog() },
+            actions = {
+                TextButton(onClick = { viewModel.dismissDisableSyncDialog() }) {
+                    Text(stringResource(R.string.cancel))
+                }
+                TextButton(onClick = { viewModel.confirmDisableSync() }) {
+                    Text(stringResource(R.string.disable))
+                }
+            },
+        ) {
+            Text(
+                text = stringResource(R.string.disable_sync_text),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
+    }
+
+    if (state.showDeleteBackupDialog) {
+        SettingsDialog(
+            title = stringResource(R.string.delete_backup_title),
+            onDismissRequest = { viewModel.dismissDeleteBackupDialog() },
+            actions = {
+                TextButton(onClick = { viewModel.dismissDeleteBackupDialog() }) {
+                    Text(stringResource(R.string.cancel))
+                }
+                TextButton(
+                    onClick = { viewModel.confirmDeleteBackup() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+        ) {
+            Text(
+                text = stringResource(R.string.delete_backup_text),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_cloud_sync)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_description))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // Fixed height either way, so the page does not jump when work starts or ends.
+            Box(modifier = Modifier.fillMaxWidth().height(4.dp)) {
+                if (state.isWorking) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                SyncSummaryCard(
+                    syncProvider = state.syncProvider,
+                    accountEmail = state.syncAccountEmail,
+                    lastSyncedAt = state.lastSyncedAt,
+                    problem = state.syncProblem,
+                    onClick = { viewModel.showSyncProviderDialog() },
+                    onProblemClick = { viewModel.onSyncProblemClick() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                if (state.syncProvider == SyncProvider.NONE) {
+                    SyncOffContent(onConnect = { viewModel.showSyncProviderDialog() })
+                } else {
+                    SyncActionsCard(state = state, viewModel = viewModel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncOffContent(onConnect: () -> Unit) {
+    Text(
+        text = stringResource(R.string.sync_settings_off_message),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 8.dp),
+    )
+    Spacer(modifier = Modifier.height(16.dp))
+    SettingsCard {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.sync_settings_connect)) },
+            leadingContent = { SettingsIcon(Icons.Outlined.AddLink) },
+            modifier = Modifier.clickable(onClick = onConnect),
+        )
+    }
+}
+
+@Composable
+private fun SyncActionsCard(
+    state: SyncSettingsScreenState,
+    viewModel: SyncSettingsViewModel,
+) {
+    val enabled = !state.isWorking
+    SettingsCard {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.sync_settings_provider)) },
+            supportingContent = {
+                Text(
+                    listOfNotNull(syncProviderLabel(state.syncProvider), state.syncAccountEmail?.takeIf { it.isNotBlank() })
+                        .joinToString(" · "),
+                )
+            },
+            leadingContent = { SettingsIcon(Icons.Outlined.Cloud) },
+            modifier = Modifier.clickable(enabled = enabled) { viewModel.showSyncProviderDialog() },
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_drive_sync_now)) },
+            leadingContent = { SettingsIcon(Icons.Outlined.Sync) },
+            modifier = Modifier.clickable(enabled = enabled) { viewModel.syncNow() },
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.sync_settings_change_passphrase)) },
+            leadingContent = { SettingsIcon(Icons.Outlined.Key) },
+            modifier = Modifier.clickable(enabled = enabled) { viewModel.showChangePassphraseDialog() },
+        )
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.sync_settings_disable)) },
+            leadingContent = { SettingsIcon(Icons.Outlined.CloudOff) },
+            modifier = Modifier.clickable(enabled = enabled) { viewModel.showDisableSyncDialog() },
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.sync_settings_delete_backup)) },
+            leadingContent = { SettingsIcon(Icons.Outlined.DeleteForever) },
+            colors =
+                ListItemDefaults.colors(
+                    headlineColor = MaterialTheme.colorScheme.error,
+                    leadingIconColor = MaterialTheme.colorScheme.error,
+                ),
+            modifier = Modifier.clickable(enabled = enabled) { viewModel.showDeleteBackupDialog() },
+        )
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(content = content)
+    }
+}

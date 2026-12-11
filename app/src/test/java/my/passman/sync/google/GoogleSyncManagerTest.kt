@@ -486,6 +486,60 @@ class GoogleSyncManagerTest {
             }
     }
 
+    @Nested
+    inner class DeleteRemoteBackup {
+        @Test
+        fun deletesEveryBackupFile_withoutTouchingTheVault() =
+            runTest {
+                coEvery { apiClient.findBackupFiles(TOKEN) } returns
+                    listOf(RemoteBackupFile(FILE_ID, LAST_REMOTE), RemoteBackupFile("duplicate-id", LAST_LOCAL))
+
+                assertEquals(SyncResult.BackupDeleted, manager.deleteRemoteBackup())
+                coVerify {
+                    apiClient.deleteBackup(TOKEN, FILE_ID)
+                    apiClient.deleteBackup(TOKEN, "duplicate-id")
+                }
+                coVerify(exactly = 0) { apiClient.uploadBackup(any(), any(), any(), any()) }
+                coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
+                coVerify(exactly = 0) { settingsRepository.getSyncPassphrase() }
+            }
+
+        @Test
+        fun disabled_whenAnotherProviderSelected() =
+            runTest {
+                syncProvider.value = SyncProvider.YANDEX_DISK
+
+                assertEquals(SyncResult.Disabled, manager.deleteRemoteBackup())
+                coVerify(exactly = 0) { authManager.authorize() }
+            }
+
+        @Test
+        fun consentRequired_isPassedThrough() =
+            runTest {
+                coEvery { authManager.authorize() } returns GoogleDriveAuthResult.ConsentRequired(pendingIntent)
+
+                assertEquals(SyncResult.ConsentRequired(pendingIntent), manager.deleteRemoteBackup())
+                coVerify(exactly = 0) { apiClient.deleteBackup(any(), any()) }
+            }
+
+        @Test
+        fun authFailure_reportsFailed() =
+            runTest {
+                coEvery { authManager.authorize() } returns GoogleDriveAuthResult.Failed("no account")
+
+                assertEquals(SyncResult.Failed("no account"), manager.deleteRemoteBackup())
+            }
+
+        @Test
+        fun error_reportsFailed() =
+            runTest {
+                givenRemote(LAST_REMOTE)
+                coEvery { apiClient.deleteBackup(TOKEN, FILE_ID) } throws IOException("offline")
+
+                assertEquals(SyncResult.Failed("offline"), manager.deleteRemoteBackup())
+            }
+    }
+
     @Test
     fun signOut_delegatesToAuthManager() =
         runTest {

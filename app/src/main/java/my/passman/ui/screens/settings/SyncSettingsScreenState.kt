@@ -1,0 +1,34 @@
+package my.passman.ui.screens.settings
+
+import my.passman.data.SyncProblem
+import my.passman.data.SyncProvider
+
+data class SyncSettingsScreenState(
+    val syncProvider: SyncProvider = SyncProvider.NONE,
+    val syncAccountEmail: String? = null,
+    val lastSyncedAt: Long? = null,
+    val syncProblem: SyncProblem? = null,
+    /** A sync, backup reset or deletion the user started is running. */
+    val isWorking: Boolean = false,
+    val showSyncProviderDialog: Boolean = false,
+    val showSyncPassphraseDialog: Boolean = false,
+    val syncPassphraseMode: SyncPassphraseMode = SyncPassphraseMode.NEW,
+    val isSyncPassphraseWrong: Boolean = false,
+    val showDisableSyncDialog: Boolean = false,
+    val showDeleteBackupDialog: Boolean = false,
+)
+
+/** What the sync passphrase dialog asks for. */
+enum class SyncPassphraseMode {
+    /** The account holds no backup yet: choose a new passphrase. */
+    NEW,
+
+    /** The account already holds a backup: enter the passphrase it was encrypted with. */
+    EXISTING,
+
+    /** The user forgot that passphrase: choose a new one, and the old backup gets replaced. */
+    REPLACE,
+
+    /** Sync works and the user wants another passphrase: the backup is made again under it. */
+    CHANGE,
+}

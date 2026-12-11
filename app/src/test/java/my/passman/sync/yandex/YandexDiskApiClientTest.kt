@@ -312,13 +312,44 @@ class YandexDiskApiClientTest {
             }
     }
 
-    @Test
-    fun deleteBackup_deletesFixedPathWithOAuthHeader() =
-        runTest {
-            client.deleteBackup(TOKEN)
+    @Nested
+    inner class DeleteBackup {
+        @Test
+        fun deletesFixedPathWithOAuthHeader() =
+            runTest {
+                coEvery { api.deleteFile(AUTH, PATH, any()) } returns Response.success(204, Unit)
 
-            coVerify { api.deleteFile(AUTH, PATH, any()) }
-        }
+                client.deleteBackup(TOKEN)
+
+                coVerify { api.deleteFile(AUTH, PATH, true) }
+            }
+
+        @Test
+        fun missingBackup_countsAsDeleted() =
+            runTest {
+                coEvery { api.deleteFile(AUTH, PATH, any()) } returns errorResponse(404)
+
+                client.deleteBackup(TOKEN)
+            }
+
+        @Test
+        fun unauthorized_throwsUnauthorized() =
+            runTest {
+                coEvery { api.deleteFile(AUTH, PATH, any()) } returns errorResponse(401)
+
+                assertThrows<YandexUnauthorizedException> { client.deleteBackup(TOKEN) }
+            }
+
+        @Test
+        fun serverError_throws() =
+            runTest {
+                coEvery { api.deleteFile(AUTH, PATH, any()) } returns errorResponse(500)
+
+                val error = assertThrows<IOException> { client.deleteBackup(TOKEN) }
+
+                assertEquals("Yandex Disk failed to delete the backup (HTTP 500)", error.message)
+            }
+    }
 
     private companion object {
         const val TOKEN = "token"

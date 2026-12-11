@@ -110,6 +110,27 @@ class GoogleSyncManager @Inject constructor(
         }
     }
 
+    /**
+     * Deletes the remote backup, duplicates included, without touching the vault. Needs no
+     * passphrase. Sync stays linked: the caller unlinks it, or the next pass uploads a new backup.
+     */
+    suspend fun deleteRemoteBackup(): SyncResult =
+        syncLock.withLock {
+            if (settingsRepository.syncProvider.first() != SyncProvider.GOOGLE_DRIVE) return@withLock SyncResult.Disabled
+            runSuspendCatching {
+                when (val authResult = driveAuthManager.authorize()) {
+                    is GoogleDriveAuthResult.Authorized -> {
+                        driveApiClient.findBackupFiles(authResult.accessToken).forEach { remoteFile ->
+                            driveApiClient.deleteBackup(authResult.accessToken, remoteFile.id)
+                        }
+                        SyncResult.BackupDeleted
+                    }
+                    is GoogleDriveAuthResult.ConsentRequired -> SyncResult.ConsentRequired(authResult.pendingIntent)
+                    is GoogleDriveAuthResult.Failed -> SyncResult.Failed(authResult.message)
+                }
+            }.getOrElse { e -> SyncResult.Failed(e.message) }
+        }
+
     private suspend fun performSync(
         accessToken: String,
         passphrase: CharArray,

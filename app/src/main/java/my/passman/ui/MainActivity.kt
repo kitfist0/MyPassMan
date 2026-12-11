@@ -50,6 +50,8 @@ import my.passman.ui.screens.pin.PinScreen
 import my.passman.ui.screens.pin.PinViewModel
 import my.passman.ui.screens.settings.SettingsScreen
 import my.passman.ui.screens.settings.SettingsViewModel
+import my.passman.ui.screens.settings.SyncSettingsScreen
+import my.passman.ui.screens.settings.SyncSettingsViewModel
 import my.passman.ui.screens.tags.TagsScreen
 import my.passman.ui.screens.tags.TagsViewModel
 import my.passman.ui.theme.MyPassManTheme
@@ -238,9 +240,18 @@ class MainActivity : FragmentActivity() {
                                                 viewModel = settingsViewModel,
                                                 onManageTags = { viewModel.navigateTo(Screen.Tags) },
                                                 onSetupNewPin = { viewModel.navigateTo(Screen.Pin(PinMode.SET)) },
+                                                onOpenSyncSettings = { viewModel.navigateTo(Screen.SyncSettings) },
                                             ) {
                                                 viewModel.navigateTo(Screen.List)
                                             }
+                                        }
+
+                                        is Screen.SyncSettings -> {
+                                            val syncSettingsViewModel: SyncSettingsViewModel = hiltViewModel()
+                                            SyncSettingsScreen(
+                                                viewModel = syncSettingsViewModel,
+                                                onBack = { viewModel.navigateTo(Screen.Settings) },
+                                            )
                                         }
 
                                         is Screen.Tags -> {

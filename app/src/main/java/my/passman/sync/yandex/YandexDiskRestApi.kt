@@ -118,7 +118,7 @@ interface YandexDiskRestApi {
         @Header("Authorization") token: String,
         @Query("path") path: String,
         @Query("permanently") permanently: Boolean = true,
-    )
+    ): Response<Unit>
 
     // The upload/download links returned above point at a separate storage host,
     // so these two calls take the full URL directly rather than a BASE_URL-relative path.

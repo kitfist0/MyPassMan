@@ -81,8 +81,11 @@ class YandexDiskApiClient @Inject constructor(
         return response.body()?.bytes() ?: error("Yandex Disk returned an empty download")
     }
 
+    /** Deletes the backup; one that is already gone counts as deleted. */
     suspend fun deleteBackup(accessToken: String) {
-        api.deleteFile(authHeader(accessToken), BACKUP_PATH)
+        val response = api.deleteFile(authHeader(accessToken), BACKUP_PATH)
+        if (response.code() == HTTP_NOT_FOUND) return
+        response.requireSuccess("delete the backup")
     }
 
     private fun authHeader(accessToken: String) = "OAuth $accessToken"

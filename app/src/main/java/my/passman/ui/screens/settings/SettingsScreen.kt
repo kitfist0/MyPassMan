@@ -1,13 +1,10 @@
 package my.passman.ui.screens.settings
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,17 +14,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
@@ -45,21 +37,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.AppTheme
 import my.passman.data.SortOrder
-import my.passman.data.SyncProblem
-import my.passman.data.SyncProvider
 import my.passman.ui.components.HintBanner
 import my.passman.util.BiometricAuthenticator
 import my.passman.util.PasswordValidator
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private const val PRIVACY_POLICY_URL = "https://github.com/kitfist0/MyPassMan/blob/main/PRIVACY_POLICY.md"
 private const val LICENSE_URL = "https://github.com/kitfist0/MyPassMan/blob/main/LICENSE"
@@ -71,6 +57,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onManageTags: () -> Unit,
     onSetupNewPin: () -> Unit,
+    onOpenSyncSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,20 +89,6 @@ fun SettingsScreen(
             }
         }
 
-    val driveConsentLauncher =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.StartIntentSenderForResult(),
-        ) { result ->
-            viewModel.onDriveConsentResult(result.resultCode == Activity.RESULT_OK)
-        }
-
-    val yandexLoginLauncher =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.StartActivityForResult(),
-        ) { result ->
-            viewModel.onYandexLoginResult(result.data)
-        }
-
     LaunchedEffect(viewModel) {
         for (event in viewModel.events) {
             when (event) {
@@ -124,14 +97,6 @@ fun SettingsScreen(
                 }
                 SettingsViewModel.SettingsEvent.RequestImportFile -> {
                     openDocumentLauncher.launch(arrayOf("application/octet-stream", "*/*"))
-                }
-                is SettingsViewModel.SettingsEvent.RequestDriveConsent -> {
-                    driveConsentLauncher.launch(
-                        IntentSenderRequest.Builder(event.pendingIntent.intentSender).build(),
-                    )
-                }
-                is SettingsViewModel.SettingsEvent.RequestYandexLogin -> {
-                    yandexLoginLauncher.launch(event.intent)
                 }
             }
         }
@@ -322,137 +287,6 @@ fun SettingsScreen(
         }
     }
 
-    if (state.showSyncPassphraseDialog) {
-        val mode = state.syncPassphraseMode
-        var passphrase by remember(mode) { mutableStateOf("") }
-        var passphraseVisible by remember { mutableStateOf(false) }
-        // An existing backup's passphrase predates nothing we can check, so only a new one is validated.
-        val isNewPassphrase = mode != SyncPassphraseMode.EXISTING
-        val missingRequirements = remember(passphrase) { PasswordValidator.validate(passphrase) }
-        val canConfirm = if (isNewPassphrase) missingRequirements.isEmpty() else passphrase.isNotEmpty()
-
-        SettingsDialog(
-            title =
-                stringResource(
-                    when (mode) {
-                        SyncPassphraseMode.NEW -> R.string.sync_passphrase_title
-                        SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_title
-                        SyncPassphraseMode.REPLACE -> R.string.sync_passphrase_replace_title
-                    },
-                ),
-            onDismissRequest = { viewModel.dismissSyncPassphraseDialog() },
-            actions = {
-                TextButton(onClick = { viewModel.dismissSyncPassphraseDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-                TextButton(
-                    enabled = canConfirm,
-                    onClick = { viewModel.enableSync(passphrase) },
-                    colors =
-                        if (mode == SyncPassphraseMode.REPLACE) {
-                            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        } else {
-                            ButtonDefaults.textButtonColors()
-                        },
-                ) {
-                    Text(
-                        stringResource(
-                            when (mode) {
-                                SyncPassphraseMode.NEW -> R.string.enable
-                                SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_confirm
-                                SyncPassphraseMode.REPLACE -> R.string.reset_backup_confirm
-                            },
-                        ),
-                    )
-                }
-            },
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                Text(
-                    stringResource(
-                        when (mode) {
-                            SyncPassphraseMode.NEW -> R.string.sync_passphrase_message
-                            SyncPassphraseMode.EXISTING -> R.string.sync_passphrase_existing_message
-                            SyncPassphraseMode.REPLACE -> R.string.sync_passphrase_replace_message
-                        },
-                    ),
-                )
-                if (isNewPassphrase) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    PasswordRequirementsList(missingRequirements)
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = passphrase,
-                    onValueChange = { passphrase = it },
-                    label = { Text(stringResource(R.string.label_secret)) },
-                    visualTransformation = if (passphraseVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        val image = if (passphraseVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
-                        val description =
-                            if (passphraseVisible) {
-                                stringResource(R.string.hide_secret)
-                            } else {
-                                stringResource(R.string.show_secret)
-                            }
-                        IconButton(onClick = { passphraseVisible = !passphraseVisible }) {
-                            Icon(imageVector = image, contentDescription = description)
-                        }
-                    },
-                    supportingText =
-                        if (state.isSyncPassphraseWrong) {
-                            { Text(stringResource(R.string.sync_passphrase_wrong)) }
-                        } else {
-                            null
-                        },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    isError =
-                        state.isSyncPassphraseWrong ||
-                            (isNewPassphrase && passphrase.isNotEmpty() && missingRequirements.isNotEmpty()),
-                )
-                if (mode == SyncPassphraseMode.EXISTING) {
-                    TextButton(
-                        onClick = { viewModel.onForgotSyncPassphrase() },
-                        contentPadding = PaddingValues(horizontal = 0.dp),
-                    ) {
-                        Text(stringResource(R.string.sync_passphrase_forgot))
-                    }
-                }
-            }
-        }
-    }
-
-    if (state.showSyncProviderDialog) {
-        SettingsDialog(
-            title = stringResource(R.string.select_sync_provider),
-            onDismissRequest = { viewModel.dismissSyncProviderDialog() },
-            actions = {
-                TextButton(onClick = { viewModel.dismissSyncProviderDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        ) {
-            Column {
-                SettingsOptionRow(
-                    label = stringResource(R.string.sync_provider_none),
-                    selected = state.syncProvider == SyncProvider.NONE,
-                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.NONE) },
-                )
-                SettingsOptionRow(
-                    label = stringResource(R.string.sync_provider_google_drive),
-                    selected = state.syncProvider == SyncProvider.GOOGLE_DRIVE,
-                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE) },
-                )
-                SettingsOptionRow(
-                    label = stringResource(R.string.sync_provider_yandex_disk),
-                    selected = state.syncProvider == SyncProvider.YANDEX_DISK,
-                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.YANDEX_DISK) },
-                )
-            }
-        }
-    }
-
     if (state.showBackupPasswordDialog) {
         var password by remember { mutableStateOf("") }
         var passwordVisible by remember { mutableStateOf(false) }
@@ -568,10 +402,14 @@ fun SettingsScreen(
                     )
                 }
             }
-            SyncSettingsCard(
+            SyncSummaryCard(
+                syncProvider = state.syncProvider,
+                accountEmail = state.syncAccountEmail,
+                lastSyncedAt = state.lastSyncedAt,
+                problem = state.syncProblem,
+                onClick = onOpenSyncSettings,
+                onProblemClick = onOpenSyncSettings,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                viewModel = viewModel,
-                state = state,
             )
             Spacer(modifier = Modifier.height(16.dp))
             if (useTwoColumns) {
@@ -760,125 +598,6 @@ private fun ThemeListItem(
 }
 
 @Composable
-private fun SyncSettingsCard(
-    modifier: Modifier,
-    viewModel: SettingsViewModel,
-    state: SettingsScreenState,
-) {
-    val isSyncEnabled = state.syncProvider != SyncProvider.NONE
-    val providerLabel =
-        when (state.syncProvider) {
-            SyncProvider.NONE -> stringResource(R.string.sync_provider_none)
-            SyncProvider.GOOGLE_DRIVE -> stringResource(R.string.sync_provider_google_drive)
-            SyncProvider.YANDEX_DISK -> stringResource(R.string.sync_provider_yandex_disk)
-        }
-    val containerColor =
-        if (isSyncEnabled) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.tertiaryContainer
-        }
-    val contentColor =
-        if (isSyncEnabled) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onTertiaryContainer
-        }
-
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 90.dp)
-                    .clickable { viewModel.showSyncProviderDialog() }
-                    .padding(start = 24.dp, end = 8.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(vertical = 16.dp)) {
-                Text(
-                    text =
-                        if (isSyncEnabled) {
-                            state.syncAccountEmail?.takeIf { it.isNotBlank() } ?: providerLabel
-                        } else {
-                            stringResource(R.string.settings_cloud_sync)
-                        },
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (isSyncEnabled) {
-                    val lastSyncedLabel =
-                        state.lastSyncedAt?.let {
-                            stringResource(
-                                R.string.settings_drive_sync_last_synced,
-                                SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(it)),
-                            )
-                        } ?: stringResource(R.string.settings_drive_sync_never)
-                    Text(
-                        text = lastSyncedLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = contentColor.copy(alpha = 0.75f),
-                    )
-                } else {
-                    Text(text = providerLabel, color = contentColor)
-                }
-            }
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (isSyncEnabled) Icons.Outlined.Cloud else Icons.Outlined.CloudOff,
-                    contentDescription = null,
-                    tint = contentColor,
-                )
-            }
-        }
-        state.syncProblem?.takeIf { isSyncEnabled }?.let { problem ->
-            SyncProblemRow(problem = problem, onClick = { viewModel.onSyncProblemClick() })
-        }
-    }
-}
-
-@Composable
-private fun SyncProblemRow(
-    problem: SyncProblem,
-    onClick: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .background(MaterialTheme.colorScheme.errorContainer)
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.ErrorOutline,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onErrorContainer,
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text =
-                stringResource(
-                    when (problem) {
-                        SyncProblem.INVALID_PASSPHRASE -> R.string.sync_problem_invalid_passphrase
-                        SyncProblem.PASSPHRASE_UNAVAILABLE -> R.string.sync_problem_passphrase_unavailable
-                        SyncProblem.AUTH_REQUIRED -> R.string.sync_problem_auth_required
-                    },
-                ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onErrorContainer,
-        )
-    }
-}
-
-@Composable
 private fun BackupSettingsCard(
     modifier: Modifier,
     viewModel: SettingsViewModel,
@@ -912,97 +631,6 @@ private fun BackupSettingsCard(
     }
 }
 
-/** Leading icon of a settings item; decorative, since the item's text already says what it is. */
-@Composable
-private fun SettingsIcon(imageVector: ImageVector) {
-    Icon(imageVector = imageVector, contentDescription = null)
-}
-
-@Composable
-private fun PasswordRequirementsList(missingRequirements: List<PasswordValidator.PasswordRequirement>) {
-    RequirementItem(
-        label = stringResource(R.string.password_requirement_min_length),
-        isMet = PasswordValidator.PasswordRequirement.MIN_LENGTH !in missingRequirements,
-    )
-    RequirementItem(
-        label = stringResource(R.string.password_requirement_letters_digits),
-        isMet = PasswordValidator.PasswordRequirement.LETTERS_AND_DIGITS !in missingRequirements,
-    )
-    RequirementItem(
-        label = stringResource(R.string.password_requirement_symbol),
-        isMet = PasswordValidator.PasswordRequirement.HAS_SYMBOL !in missingRequirements,
-    )
-}
-
-@Composable
-private fun RequirementItem(
-    label: String,
-    isMet: Boolean,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 2.dp),
-    ) {
-        Icon(
-            imageVector = if (isMet) Icons.Default.Check else Icons.Default.Close,
-            contentDescription = null,
-            tint = if (isMet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (isMet) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun SettingsDialogSurface(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.width(280.dp).heightIn(max = 560.dp),
-        shape = AlertDialogDefaults.shape,
-        color = AlertDialogDefaults.containerColor,
-        tonalElevation = AlertDialogDefaults.TonalElevation,
-        content = content,
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SettingsDialog(
-    title: String,
-    onDismissRequest: () -> Unit,
-    actions: @Composable () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    BasicAlertDialog(onDismissRequest = onDismissRequest) {
-        SettingsDialogSurface {
-            Column(modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Box(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) { content() }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                ) {
-                    actions()
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun AboutDialogAction(
     icon: ImageVector,
@@ -1024,24 +652,5 @@ private fun AboutDialogAction(
         )
         Spacer(modifier = Modifier.width(16.dp))
         Text(text = label, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-private fun SettingsOptionRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(text = label, modifier = Modifier.padding(start = 8.dp))
     }
 }

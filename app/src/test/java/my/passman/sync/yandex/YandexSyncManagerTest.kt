@@ -465,6 +465,53 @@ class YandexSyncManagerTest {
             }
     }
 
+    @Nested
+    inner class DeleteRemoteBackup {
+        @Test
+        fun deletesBackup_withoutTouchingTheVault() =
+            runTest {
+                assertEquals(SyncResult.BackupDeleted, manager.deleteRemoteBackup())
+                coVerify { apiClient.deleteBackup(TOKEN) }
+                coVerify(exactly = 0) { apiClient.uploadBackup(any(), any(), any()) }
+                coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
+                coVerify(exactly = 0) { settingsRepository.getSyncPassphrase() }
+            }
+
+        @Test
+        fun disabled_whenAnotherProviderSelected() =
+            runTest {
+                syncProvider.value = SyncProvider.GOOGLE_DRIVE
+
+                assertEquals(SyncResult.Disabled, manager.deleteRemoteBackup())
+                coVerify(exactly = 0) { authManager.authorize() }
+            }
+
+        @Test
+        fun loginRequired_isPassedThrough() =
+            runTest {
+                coEvery { authManager.authorize() } returns YandexAuthResult.LoginRequired
+
+                assertEquals(SyncResult.LoginRequired, manager.deleteRemoteBackup())
+                coVerify(exactly = 0) { apiClient.deleteBackup(any()) }
+            }
+
+        @Test
+        fun rejectedToken_requiresLogin() =
+            runTest {
+                coEvery { apiClient.deleteBackup(TOKEN) } throws YandexUnauthorizedException()
+
+                assertEquals(SyncResult.LoginRequired, manager.deleteRemoteBackup())
+            }
+
+        @Test
+        fun error_reportsFailed() =
+            runTest {
+                coEvery { apiClient.deleteBackup(TOKEN) } throws IOException("offline")
+
+                assertEquals(SyncResult.Failed("offline"), manager.deleteRemoteBackup())
+            }
+    }
+
     @Test
     fun hasRemoteBackup_reflectsBackupFile() =
         runTest {
