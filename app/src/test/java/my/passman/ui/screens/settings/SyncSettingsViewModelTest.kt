@@ -1305,15 +1305,17 @@ class SyncSettingsViewModelTest {
     @Nested
     inner class ProviderSelection {
         @Test
-        fun nothingSelected_connectDoesNothing() =
+        fun firstProvider_isSelectedByDefault() =
             runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
                 val vm = viewModel()
+
+                assertEquals(SyncProvider.GOOGLE_DRIVE, vm.state.selectedProvider)
 
                 vm.connectSelectedProvider()
                 advanceUntilIdle()
 
-                assertNull(vm.state.selectedProvider)
-                coVerify(exactly = 0) { googleSyncManager.authorize() }
+                coVerify { googleSyncManager.authorize() }
                 coVerify(exactly = 0) { yandexAuthManager.authorize() }
             }
 

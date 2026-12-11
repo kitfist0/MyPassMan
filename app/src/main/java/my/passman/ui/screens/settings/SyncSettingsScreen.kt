@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -259,16 +260,20 @@ fun SyncSettingsScreen(
         },
         bottomBar = {
             if (state.syncProvider == SyncProvider.NONE) {
-                Button(
-                    onClick = { viewModel.connectSelectedProvider() },
-                    enabled = state.selectedProvider != null && !state.isWorking,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(16.dp),
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                 ) {
-                    Text(stringResource(R.string.sync_settings_connect))
+                    Button(
+                        onClick = { viewModel.connectSelectedProvider() },
+                        enabled = !state.isWorking,
+                        modifier = Modifier.width(240.dp).height(56.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sync_settings_connect),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                 }
             }
         },
@@ -311,7 +316,7 @@ fun SyncSettingsScreen(
 /** Sync is off: the providers to pick one from; the Connect button below links it. */
 @Composable
 private fun SyncOffContent(
-    selectedProvider: SyncProvider?,
+    selectedProvider: SyncProvider,
     enabled: Boolean,
     onSelect: (SyncProvider) -> Unit,
 ) {
@@ -319,7 +324,8 @@ private fun SyncOffContent(
         text = stringResource(R.string.sync_settings_off_message),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 8.dp),
+        // Lines up with the provider logos: the card's edge plus ListItem's own 16dp inset.
+        modifier = Modifier.padding(horizontal = 16.dp),
     )
     Spacer(modifier = Modifier.height(16.dp))
     SettingsCard {
@@ -358,7 +364,7 @@ private fun SyncOffContent(
         text = stringResource(R.string.sync_settings_one_provider),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 8.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
     )
 }
 

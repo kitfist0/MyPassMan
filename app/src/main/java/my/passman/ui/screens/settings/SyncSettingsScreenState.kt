@@ -10,8 +10,8 @@ data class SyncSettingsScreenState(
     val syncProblem: SyncProblem? = null,
     /** A sync, backup reset or deletion the user started is running. */
     val isWorking: Boolean = false,
-    /** The provider picked on the page shown while sync is off, to connect to. */
-    val selectedProvider: SyncProvider? = null,
+    /** The provider picked on the page shown while sync is off, to connect to; the first one by default. */
+    val selectedProvider: SyncProvider = SyncProvider.GOOGLE_DRIVE,
     val showSyncProviderDialog: Boolean = false,
     val showSyncPassphraseDialog: Boolean = false,
     val syncPassphraseMode: SyncPassphraseMode = SyncPassphraseMode.NEW,

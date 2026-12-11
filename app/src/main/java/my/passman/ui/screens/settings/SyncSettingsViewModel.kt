@@ -57,7 +57,7 @@ class SyncSettingsViewModel @Inject constructor(
         val isSyncPassphraseWrong: Boolean = false,
         val showDisableSyncDialog: Boolean = false,
         val showDeleteBackupDialog: Boolean = false,
-        val selectedProvider: SyncProvider? = null,
+        val selectedProvider: SyncProvider = SyncProvider.GOOGLE_DRIVE,
     )
 
     private data class SyncSettings(
@@ -205,7 +205,7 @@ class SyncSettingsViewModel @Inject constructor(
 
     /** Starts linking the provider picked with [selectProvider]. */
     fun connectSelectedProvider() {
-        _dialogState.value.selectedProvider?.let(::onSyncProviderSelected)
+        onSyncProviderSelected(_dialogState.value.selectedProvider)
     }
 
     /** Called when the user taps the problem stuck sync shows. */
