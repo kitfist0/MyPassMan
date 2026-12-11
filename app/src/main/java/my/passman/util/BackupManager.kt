@@ -104,12 +104,14 @@ class BackupManager @Inject constructor(
     /**
      * Replaces the whole vault with a synced copy. Unlike [importDatabase] nothing is merged, and the
      * vault takes [changedAt] from the copy rather than counting as a fresh local edit.
+     * Throws, changing nothing, if the vault changed since [expectedChangedAt].
      */
     suspend fun replaceVault(
         payload: BackupPayload,
         changedAt: Long,
+        expectedChangedAt: Long,
     ) {
-        changeTracker.applySyncedChange(changedAt) {
+        changeTracker.applySyncedChange(changedAt, expectedChangedAt) {
             recordDao.deleteAllRecords()
             tagDao.deleteAllTags()
             tagDao.upsertTags(payload.tags)

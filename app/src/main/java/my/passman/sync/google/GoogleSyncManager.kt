@@ -124,7 +124,7 @@ class GoogleSyncManager @Inject constructor(
         val remoteChanged = remoteFile != null && remoteFile.contentTimestamp != lastSyncedRemote
 
         if (remoteFile != null && lastSyncedRemote == null) {
-            return linkExistingBackup(accessToken, remoteFile, passphrase)
+            return linkExistingBackup(accessToken, remoteFile, localChangedAt, passphrase)
         }
 
         return when {
@@ -142,13 +142,13 @@ class GoogleSyncManager @Inject constructor(
                     uploadLocal(accessToken, remoteFile.id, localChangedAt, passphrase)
                     SyncResult.Uploaded
                 } else {
-                    downloadRemote(accessToken, remoteFile, passphrase)
+                    downloadRemote(accessToken, remoteFile, localChangedAt, passphrase)
                     SyncResult.Downloaded
                 }
             }
 
             remoteChanged -> {
-                downloadRemote(accessToken, remoteFile, passphrase)
+                downloadRemote(accessToken, remoteFile, localChangedAt, passphrase)
                 SyncResult.Downloaded
             }
 
@@ -187,12 +187,13 @@ class GoogleSyncManager @Inject constructor(
     private suspend fun linkExistingBackup(
         accessToken: String,
         remoteFile: RemoteBackupFile,
+        localChangedAt: Long,
         passphrase: CharArray,
     ): SyncResult {
         val remotePayload = fetchRemote(accessToken, remoteFile, passphrase)
         val localPayload = backupManager.exportPayload()
         if (localPayload.records.isEmpty() && localPayload.tags.isEmpty()) {
-            applyRemote(remoteFile, remotePayload)
+            applyRemote(remoteFile, remotePayload, localChangedAt)
             return SyncResult.Downloaded
         }
         backupManager.mergeVault(remotePayload)
@@ -203,9 +204,10 @@ class GoogleSyncManager @Inject constructor(
     private suspend fun downloadRemote(
         accessToken: String,
         remoteFile: RemoteBackupFile,
+        localChangedAt: Long,
         passphrase: CharArray,
     ) {
-        applyRemote(remoteFile, fetchRemote(accessToken, remoteFile, passphrase))
+        applyRemote(remoteFile, fetchRemote(accessToken, remoteFile, passphrase), localChangedAt)
     }
 
     private suspend fun fetchRemote(
@@ -220,8 +222,11 @@ class GoogleSyncManager @Inject constructor(
     private suspend fun applyRemote(
         remoteFile: RemoteBackupFile,
         payload: BackupManager.BackupPayload,
+        localChangedAt: Long,
     ) {
-        backupManager.replaceVault(payload, changedAt = remoteFile.contentTimestamp)
+        // Throws if the vault was edited while the backup was on its way in, so the edit is kept
+        // and goes up with the next sync.
+        backupManager.replaceVault(payload, changedAt = remoteFile.contentTimestamp, expectedChangedAt = localChangedAt)
         settingsRepository.recordSyncSuccess(
             localChangedAt = remoteFile.contentTimestamp,
             contentTimestamp = remoteFile.contentTimestamp,

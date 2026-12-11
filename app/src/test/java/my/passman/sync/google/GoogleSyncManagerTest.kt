@@ -90,7 +90,7 @@ class GoogleSyncManagerTest {
     private fun verifyDownloaded(remoteTimestamp: Long) {
         coVerify(exactly = 0) { apiClient.uploadBackup(any(), any(), any(), any()) }
         coVerifyOrder {
-            backupManager.replaceVault(remotePayload, changedAt = remoteTimestamp)
+            backupManager.replaceVault(remotePayload, changedAt = remoteTimestamp, expectedChangedAt = any())
             settingsRepository.recordSyncSuccess(localChangedAt = remoteTimestamp, contentTimestamp = remoteTimestamp)
         }
     }
@@ -189,7 +189,7 @@ class GoogleSyncManagerTest {
                     backupManager.decryptPayload(ENCRYPTED_REMOTE, any())
                     apiClient.uploadBackup(TOKEN, FILE_ID, ENCRYPTED_LOCAL, LAST_REMOTE + 2)
                 }
-                coVerify(exactly = 0) { backupManager.replaceVault(any(), any()) }
+                coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
             }
 
         @Test
@@ -226,6 +226,19 @@ class GoogleSyncManagerTest {
 
                 assertEquals(SyncResult.Downloaded, manager.sync())
                 verifyDownloaded(LAST_REMOTE + 2)
+            }
+
+        @Test
+        fun editDuringDownload_isNotWiped() =
+            runTest {
+                givenRemote(LAST_REMOTE + 1)
+                coEvery {
+                    backupManager.replaceVault(remotePayload, changedAt = LAST_REMOTE + 1, expectedChangedAt = LAST_LOCAL)
+                } throws IllegalStateException("The vault changed during sync")
+
+                assertEquals(SyncResult.Failed("The vault changed during sync"), manager.sync())
+                coVerify(exactly = 0) { settingsRepository.recordSyncSuccess(any(), any()) }
+                assertPassphraseWiped()
             }
 
         @Test
@@ -269,7 +282,7 @@ class GoogleSyncManagerTest {
                     apiClient.uploadBackup(TOKEN, FILE_ID, ENCRYPTED_LOCAL, MERGED_AT)
                     settingsRepository.recordSyncSuccess(localChangedAt = MERGED_AT, contentTimestamp = MERGED_AT)
                 }
-                coVerify(exactly = 0) { backupManager.replaceVault(any(), any()) }
+                coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
                 assertPassphraseWiped()
             }
 
@@ -296,7 +309,7 @@ class GoogleSyncManagerTest {
                 coEvery { backupManager.decryptPayload(any(), any()) } throws AEADBadTagException("tag mismatch")
 
                 assertEquals(SyncResult.InvalidPassphrase, manager.sync())
-                coVerify(exactly = 0) { backupManager.replaceVault(any(), any()) }
+                coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
                 coVerify(exactly = 0) { settingsRepository.recordSyncSuccess(any(), any()) }
                 assertPassphraseWiped()
             }

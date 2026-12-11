@@ -8,6 +8,7 @@ import io.mockk.unmockkStatic
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -96,9 +97,23 @@ class VaultChangeTrackerTest {
         runTest {
             storedChangedAt = 50_000L
 
-            val result = tracker.applySyncedChange(changedAt = 20_000L) { 42 }
+            val result = tracker.applySyncedChange(changedAt = 20_000L, expectedChangedAt = 50_000L) { 42 }
 
             assertEquals(42, result)
             assertEquals(20_000L, tracker.changedAt())
+        }
+
+    @Test
+    fun applySyncedChange_afterALocalEdit_changesNothing() =
+        runTest {
+            storedChangedAt = 50_001L
+            var ran = false
+
+            assertThrows<IllegalStateException> {
+                tracker.applySyncedChange(changedAt = 20_000L, expectedChangedAt = 50_000L) { ran = true }
+            }
+
+            assertFalse(ran)
+            assertEquals(50_001L, tracker.changedAt())
         }
 }

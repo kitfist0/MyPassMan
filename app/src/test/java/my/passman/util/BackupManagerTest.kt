@@ -38,8 +38,8 @@ class BackupManagerTest {
     private val changeTracker =
         mockk<VaultChangeTracker> {
             coEvery { recordChange(any<suspend () -> Any?>()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
-            coEvery { applySyncedChange(any(), any<suspend () -> Any?>()) } coAnswers {
-                secondArg<suspend () -> Any?>().invoke()
+            coEvery { applySyncedChange(any(), any(), any<suspend () -> Any?>()) } coAnswers {
+                thirdArg<suspend () -> Any?>().invoke()
             }
         }
 
@@ -56,10 +56,10 @@ class BackupManagerTest {
     @Test
     fun replaceVault_replacesEverything_withTheSyncedTimestamp() =
         runTest {
-            backupManager.replaceVault(payload, changedAt = 1234L)
+            backupManager.replaceVault(payload, changedAt = 1234L, expectedChangedAt = 99L)
 
             coVerifyOrder {
-                changeTracker.applySyncedChange(1234L, any<suspend () -> Any?>())
+                changeTracker.applySyncedChange(1234L, 99L, any<suspend () -> Any?>())
                 recordDao.deleteAllRecords()
                 tagDao.deleteAllTags()
                 tagDao.upsertTags(payload.tags)

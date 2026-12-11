@@ -31,12 +31,18 @@ class VaultChangeTracker @Inject constructor(
             result
         }
 
-    /** Replaces the vault with a synced copy, which keeps the recency of the device it came from. */
+    /**
+     * Replaces the vault with a synced copy, which keeps the recency of the device it came from.
+     * Throws, changing nothing, if the vault was edited since [expectedChangedAt]: the copy was
+     * fetched against an older vault and would wipe the edit.
+     */
     suspend fun <R> applySyncedChange(
         changedAt: Long,
+        expectedChangedAt: Long,
         block: suspend () -> R,
     ): R =
         database.withTransaction {
+            check(changedAt() == expectedChangedAt) { "The vault changed during sync" }
             val result = block()
             vaultStateDao.upsert(VaultState(changedAt = changedAt))
             result
