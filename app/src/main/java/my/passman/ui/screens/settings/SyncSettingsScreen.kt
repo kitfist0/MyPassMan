@@ -288,7 +288,9 @@ fun SyncSettingsScreen(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        // No horizontal padding, as in Settings: the items' own 16dp inset, and the
+                        // text's, puts them under the back arrow.
+                        .padding(vertical = 12.dp),
             ) {
                 if (state.syncProvider == SyncProvider.NONE) {
                     SyncOffContent(
@@ -302,7 +304,11 @@ fun SyncSettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         ) {
-                            SyncProblemRow(problem = problem, onClick = { viewModel.onSyncProblemClick() })
+                            SyncProblemRow(
+                                problem = problem,
+                                onClick = { viewModel.onSyncProblemClick() },
+                                horizontalPadding = 16.dp,
+                            )
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                     }
@@ -324,7 +330,6 @@ private fun SyncOffContent(
         text = stringResource(R.string.sync_settings_off_message),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        // Lines up with the provider logos: the card's edge plus ListItem's own 16dp inset.
         modifier = Modifier.padding(horizontal = 16.dp),
     )
     Spacer(modifier = Modifier.height(16.dp))

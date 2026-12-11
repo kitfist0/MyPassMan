@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import my.passman.R
 import my.passman.data.SyncProblem
@@ -135,6 +136,7 @@ internal fun lastSyncedLabel(lastSyncedAt: Long?): String =
 internal fun SyncProblemRow(
     problem: SyncProblem,
     onClick: () -> Unit,
+    horizontalPadding: Dp = 24.dp,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -143,7 +145,7 @@ internal fun SyncProblemRow(
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
                 .background(MaterialTheme.colorScheme.errorContainer)
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
     ) {
         Icon(
             imageVector = Icons.Outlined.ErrorOutline,
