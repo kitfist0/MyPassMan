@@ -277,7 +277,10 @@ fun SyncSettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 if (state.syncProvider == SyncProvider.NONE) {
-                    SyncOffContent(onConnect = { viewModel.showSyncProviderDialog() })
+                    SyncOffContent(
+                        enabled = !state.isWorking,
+                        onConnect = viewModel::onSyncProviderSelected,
+                    )
                 } else {
                     SyncActionsCard(state = state, viewModel = viewModel)
                 }
@@ -286,8 +289,12 @@ fun SyncSettingsScreen(
     }
 }
 
+/** Sync is off: one button per provider, of which only one can be linked at a time. */
 @Composable
-private fun SyncOffContent(onConnect: () -> Unit) {
+private fun SyncOffContent(
+    enabled: Boolean,
+    onConnect: (SyncProvider) -> Unit,
+) {
     Text(
         text = stringResource(R.string.sync_settings_off_message),
         style = MaterialTheme.typography.bodyMedium,
@@ -296,12 +303,22 @@ private fun SyncOffContent(onConnect: () -> Unit) {
     )
     Spacer(modifier = Modifier.height(16.dp))
     SettingsCard {
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.sync_settings_connect)) },
-            leadingContent = { SettingsIcon(Icons.Outlined.AddLink) },
-            modifier = Modifier.clickable(onClick = onConnect),
-        )
+        listOf(SyncProvider.GOOGLE_DRIVE, SyncProvider.YANDEX_DISK).forEach { provider ->
+            ListItem(
+                headlineContent = { Text(syncProviderLabel(provider)) },
+                leadingContent = { SettingsIcon(Icons.Outlined.Cloud) },
+                trailingContent = { SettingsIcon(Icons.Outlined.AddLink) },
+                modifier = Modifier.clickable(enabled = enabled) { onConnect(provider) },
+            )
+        }
     }
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.sync_settings_one_provider),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 8.dp),
+    )
 }
 
 @Composable
