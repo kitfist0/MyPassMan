@@ -15,13 +15,12 @@ import javax.inject.Inject
 
 /**
  * Orchestrates one sync pass against the app's Drive `appDataFolder` backup
- * file. Conflict policy is whole-payload "newer content wins": local content
- * recency is [VaultChangeTracker.changedAt], which every record and tag edit
- * (deletions included) moves; remote content recency is the `contentTimestamp`
- * the uploading device stamped into the file's `appProperties`. Whichever side
- * is newer fully replaces the other — there is no per-record merge here (manual
- * file import via Settings still merges per-record via
- * [BackupManager.importDatabase]).
+ * file. Each side's changes are spotted by its recency: locally
+ * [VaultChangeTracker.changedAt], which every record and tag edit (deletions
+ * included) moves; remotely the `contentTimestamp` the uploading device stamped
+ * into the file's `appProperties`. When only one side changed, it replaces the
+ * other whole, so deletions carry over. When both did, the backup is merged into
+ * the vault per record ([BackupManager.mergeVault]) and the result uploaded.
  */
 class GoogleSyncManager @Inject constructor(
     private val changeTracker: VaultChangeTracker,
@@ -133,19 +132,10 @@ class GoogleSyncManager @Inject constructor(
                 SyncResult.Uploaded
             }
 
-            localChanged && remoteChanged -> {
-                if (localChangedAt >= remoteFile.contentTimestamp) {
-                    // Another device wrote the backup since this one last synced — possibly under a
-                    // new passphrase, after a reset. Make sure ours still opens it before replacing
-                    // it, or the two devices would keep overwriting each other's encryption.
-                    fetchRemote(accessToken, remoteFile, passphrase)
-                    uploadLocal(accessToken, remoteFile.id, localChangedAt, passphrase)
-                    SyncResult.Uploaded
-                } else {
-                    downloadRemote(accessToken, remoteFile, localChangedAt, passphrase)
-                    SyncResult.Downloaded
-                }
-            }
+            // Each side holds edits the other lacks: merge rather than let one side win, or the
+            // edits on the other side would be lost.
+            localChanged && remoteChanged ->
+                mergeRemote(accessToken, remoteFile, fetchRemote(accessToken, remoteFile, passphrase), passphrase)
 
             remoteChanged -> {
                 downloadRemote(accessToken, remoteFile, localChangedAt, passphrase)
@@ -196,6 +186,20 @@ class GoogleSyncManager @Inject constructor(
             applyRemote(remoteFile, remotePayload, localChangedAt)
             return SyncResult.Downloaded
         }
+        return mergeRemote(accessToken, remoteFile, remotePayload, passphrase)
+    }
+
+    /**
+     * Merges a fetched backup into the vault (see [BackupManager.mergeVault]) and uploads the
+     * result. Nothing edited on either side is lost, but deletions are not tracked: a record or tag
+     * deleted on one side comes back if the other side still has it.
+     */
+    private suspend fun mergeRemote(
+        accessToken: String,
+        remoteFile: RemoteBackupFile,
+        remotePayload: BackupManager.BackupPayload,
+        passphrase: CharArray,
+    ): SyncResult {
         backupManager.mergeVault(remotePayload)
         uploadLocal(accessToken, remoteFile.id, changeTracker.changedAt(), passphrase)
         return SyncResult.Merged

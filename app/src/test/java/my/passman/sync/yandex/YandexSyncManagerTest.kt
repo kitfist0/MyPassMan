@@ -86,6 +86,17 @@ class YandexSyncManagerTest {
         }
     }
 
+    private fun verifyMerged() {
+        coVerifyOrder {
+            backupManager.decryptPayload(ENCRYPTED_REMOTE, any())
+            backupManager.mergeVault(remotePayload)
+            apiClient.uploadBackup(TOKEN, ENCRYPTED_LOCAL, MERGED_AT)
+            settingsRepository.recordSyncSuccess(localChangedAt = MERGED_AT, contentTimestamp = MERGED_AT)
+        }
+        coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
+        assertPassphraseWiped()
+    }
+
     @Nested
     inner class Sync {
         @Test
@@ -160,53 +171,37 @@ class YandexSyncManagerTest {
             }
 
         @Test
-        fun bothChanged_localNewer_uploads() =
+        fun bothChanged_localNewer_mergesBackupAndUploadsResult() =
             runTest {
                 givenRemote(LAST_REMOTE + 1)
-                coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 2
+                coEvery { changeTracker.changedAt() } returnsMany listOf(LAST_REMOTE + 2, MERGED_AT)
 
-                assertEquals(SyncResult.Uploaded, manager.sync())
-                coVerifyOrder {
-                    backupManager.decryptPayload(ENCRYPTED_REMOTE, any())
-                    apiClient.uploadBackup(TOKEN, ENCRYPTED_LOCAL, LAST_REMOTE + 2)
-                }
-                coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
+                assertEquals(SyncResult.Merged, manager.sync())
+                verifyMerged()
             }
 
         @Test
-        fun bothChanged_localNewer_remoteUnderAnotherPassphrase_isNotOverwritten() =
+        fun bothChanged_remoteNewer_mergesBackupAndUploadsResult() =
+            runTest {
+                givenRemote(LAST_REMOTE + 2)
+                coEvery { changeTracker.changedAt() } returnsMany listOf(LAST_REMOTE + 1, MERGED_AT)
+
+                assertEquals(SyncResult.Merged, manager.sync())
+                verifyMerged()
+            }
+
+        @Test
+        fun bothChanged_remoteUnderAnotherPassphrase_isNotOverwritten() =
             runTest {
                 givenRemote(LAST_REMOTE + 1)
                 coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 2
                 coEvery { backupManager.decryptPayload(any(), any()) } throws AEADBadTagException("tag mismatch")
 
                 assertEquals(SyncResult.InvalidPassphrase, manager.sync())
+                coVerify(exactly = 0) { backupManager.mergeVault(any()) }
                 coVerify(exactly = 0) { apiClient.uploadBackup(any(), any(), any()) }
                 coVerify(exactly = 0) { settingsRepository.recordSyncSuccess(any(), any()) }
                 assertPassphraseWiped()
-            }
-
-        @Test
-        fun bothChanged_sameTimestamp_prefersLocal() =
-            runTest {
-                givenRemote(LAST_REMOTE + 1)
-                coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 1
-
-                assertEquals(SyncResult.Uploaded, manager.sync())
-                coVerifyOrder {
-                    backupManager.decryptPayload(ENCRYPTED_REMOTE, any())
-                    apiClient.uploadBackup(TOKEN, ENCRYPTED_LOCAL, LAST_REMOTE + 1)
-                }
-            }
-
-        @Test
-        fun bothChanged_remoteNewer_downloads() =
-            runTest {
-                givenRemote(LAST_REMOTE + 2)
-                coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 1
-
-                assertEquals(SyncResult.Downloaded, manager.sync())
-                verifyDownloaded(LAST_REMOTE + 2)
             }
 
         @Test

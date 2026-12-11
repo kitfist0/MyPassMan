@@ -10,8 +10,8 @@ sealed class SyncResult {
 
     data object Downloaded : SyncResult()
 
-    // First sync against a backup this device had never synced with: both sides were merged
-    // and the result uploaded.
+    // Both sides held changes the other lacked (or this device had never synced with the backup):
+    // they were merged and the result uploaded.
     data object Merged : SyncResult()
 
     data object Disabled : SyncResult()

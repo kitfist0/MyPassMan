@@ -14,8 +14,8 @@ import javax.crypto.BadPaddingException
 import javax.inject.Inject
 
 /**
- * Yandex Disk counterpart to [my.passman.sync.google.GoogleSyncManager] — same "newer content wins"
- * conflict policy and [SyncResult] contract, just talking to Yandex's App Folder
+ * Yandex Disk counterpart to [my.passman.sync.google.GoogleSyncManager] — same sync and conflict
+ * policy and [SyncResult] contract, just talking to Yandex's App Folder
  * instead of Drive's `appDataFolder`. See that class for the policy rationale.
  */
 class YandexSyncManager @Inject constructor(
@@ -125,19 +125,10 @@ class YandexSyncManager @Inject constructor(
                 SyncResult.Uploaded
             }
 
-            localChanged && remoteChanged -> {
-                if (localChangedAt >= remoteFile.contentTimestamp) {
-                    // Another device wrote the backup since this one last synced — possibly under a
-                    // new passphrase, after a reset. Make sure ours still opens it before replacing
-                    // it, or the two devices would keep overwriting each other's encryption.
-                    fetchRemote(accessToken, remoteFile, passphrase)
-                    uploadLocal(accessToken, localChangedAt, passphrase)
-                    SyncResult.Uploaded
-                } else {
-                    downloadRemote(accessToken, remoteFile, localChangedAt, passphrase)
-                    SyncResult.Downloaded
-                }
-            }
+            // Each side holds edits the other lacks: merge rather than let one side win, or the
+            // edits on the other side would be lost.
+            localChanged && remoteChanged ->
+                mergeRemote(accessToken, fetchRemote(accessToken, remoteFile, passphrase), passphrase)
 
             remoteChanged -> {
                 downloadRemote(accessToken, remoteFile, localChangedAt, passphrase)
@@ -186,6 +177,19 @@ class YandexSyncManager @Inject constructor(
             applyRemote(remoteFile, remotePayload, localChangedAt)
             return SyncResult.Downloaded
         }
+        return mergeRemote(accessToken, remotePayload, passphrase)
+    }
+
+    /**
+     * Merges a fetched backup into the vault (see [BackupManager.mergeVault]) and uploads the
+     * result. Nothing edited on either side is lost, but deletions are not tracked: a record or tag
+     * deleted on one side comes back if the other side still has it.
+     */
+    private suspend fun mergeRemote(
+        accessToken: String,
+        remotePayload: BackupManager.BackupPayload,
+        passphrase: CharArray,
+    ): SyncResult {
         backupManager.mergeVault(remotePayload)
         uploadLocal(accessToken, changeTracker.changedAt(), passphrase)
         return SyncResult.Merged
