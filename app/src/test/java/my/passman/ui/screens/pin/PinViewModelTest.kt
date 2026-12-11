@@ -351,4 +351,36 @@ class PinViewModelTest {
                 coVerify(exactly = 1) { settingsRepository.verifyPin("1234") }
             }
     }
+
+    @Nested
+    inner class VerifyMode {
+        @Test
+        fun correctPin_succeeds() =
+            runTest {
+                pinLength.value = 6
+                coEvery { settingsRepository.verifyPin("123456") } returns true
+                val vm = viewModel(PinMode.VERIFY)
+                advanceUntilIdle()
+                assertEquals(6, vm.uiState.value.expectedLength)
+
+                vm.enter("123456")
+                advanceUntilIdle()
+
+                assertTrue(vm.uiState.value.isSuccess)
+                coVerify { settingsRepository.verifyPin("123456") }
+            }
+
+        @Test
+        fun wrongPin_showsError() =
+            runTest {
+                val vm = viewModel(PinMode.VERIFY)
+                advanceUntilIdle()
+
+                vm.enter("9999")
+                advanceUntilIdle()
+
+                assertEquals("invalid", vm.uiState.value.error)
+                assertFalse(vm.uiState.value.isSuccess)
+            }
+    }
 }

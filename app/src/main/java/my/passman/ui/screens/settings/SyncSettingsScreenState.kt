@@ -18,6 +18,12 @@ data class SyncSettingsScreenState(
     val isSyncPassphraseWrong: Boolean = false,
     val showDisableSyncDialog: Boolean = false,
     val showDeleteBackupDialog: Boolean = false,
+    /** The passphrase can be shown: sync is linked and a PIN guards the app. */
+    val canRevealPassphrase: Boolean = false,
+    /** The PIN is being asked for before the passphrase is shown. */
+    val isVerifyingToRevealPassphrase: Boolean = false,
+    /** The passphrase, while the user has it on screen; null otherwise. */
+    val revealedPassphrase: String? = null,
 )
 
 /** What the sync passphrase dialog asks for. */

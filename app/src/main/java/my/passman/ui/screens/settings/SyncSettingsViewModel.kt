@@ -58,6 +58,8 @@ class SyncSettingsViewModel @Inject constructor(
         val showDisableSyncDialog: Boolean = false,
         val showDeleteBackupDialog: Boolean = false,
         val selectedProvider: SyncProvider = SyncProvider.GOOGLE_DRIVE,
+        val isVerifyingToRevealPassphrase: Boolean = false,
+        val revealedPassphrase: String? = null,
     )
 
     private data class SyncSettings(
@@ -65,6 +67,7 @@ class SyncSettingsViewModel @Inject constructor(
         val accountEmail: String?,
         val lastSyncedAt: Long?,
         val problem: SyncProblem?,
+        val isPinEnabled: Boolean,
     )
 
     private val syncSettings =
@@ -73,7 +76,10 @@ class SyncSettingsViewModel @Inject constructor(
             settingsRepository.syncAccountEmail,
             settingsRepository.lastSyncedAt,
             settingsRepository.syncProblem,
-        ) { provider, accountEmail, lastSyncedAt, problem -> SyncSettings(provider, accountEmail, lastSyncedAt, problem) }
+            settingsRepository.pinHash,
+        ) { provider, accountEmail, lastSyncedAt, problem, pinHash ->
+            SyncSettings(provider, accountEmail, lastSyncedAt, problem, isPinEnabled = pinHash != null)
+        }
 
     val uiState: StateFlow<SyncSettingsScreenState> =
         combine(syncSettings, _dialogState, isWorking) { sync, dialogs, working ->
@@ -90,6 +96,9 @@ class SyncSettingsViewModel @Inject constructor(
                 showDisableSyncDialog = dialogs.showDisableSyncDialog,
                 showDeleteBackupDialog = dialogs.showDeleteBackupDialog,
                 selectedProvider = dialogs.selectedProvider,
+                canRevealPassphrase = sync.provider != SyncProvider.NONE && sync.isPinEnabled,
+                isVerifyingToRevealPassphrase = dialogs.isVerifyingToRevealPassphrase,
+                revealedPassphrase = dialogs.revealedPassphrase,
             )
         }.stateIn(
             viewModelScope,
@@ -206,6 +215,40 @@ class SyncSettingsViewModel @Inject constructor(
     /** Starts linking the provider picked with [selectProvider]. */
     fun connectSelectedProvider() {
         onSyncProviderSelected(_dialogState.value.selectedProvider)
+    }
+
+    /**
+     * Starts showing the passphrase, which unlocks the cloud backup: the PIN (or fingerprint) is
+     * asked for first, every time. Without a PIN anyone holding the unlocked phone could read it,
+     * so it is not offered then.
+     */
+    fun onRevealPassphraseClick() {
+        if (!uiState.value.canRevealPassphrase) return
+        _dialogState.update { it.copy(isVerifyingToRevealPassphrase = true) }
+    }
+
+    fun cancelRevealPassphrase() {
+        _dialogState.update { it.copy(isVerifyingToRevealPassphrase = false) }
+    }
+
+    /** The PIN screen confirmed the user: show the passphrase. */
+    fun onRevealPassphraseVerified() {
+        if (!_dialogState.value.isVerifyingToRevealPassphrase) return
+        _dialogState.update { it.copy(isVerifyingToRevealPassphrase = false) }
+        viewModelScope.launch {
+            val passphrase = settingsRepository.getSyncPassphrase()
+            if (passphrase == null) {
+                eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_passphrase_not_stored)))
+                return@launch
+            }
+            _dialogState.update { it.copy(revealedPassphrase = String(passphrase)) }
+            passphrase.fill('\u0000')
+        }
+    }
+
+    /** Takes the passphrase off screen: the dialog was closed or the app left the foreground. */
+    fun hidePassphrase() {
+        _dialogState.update { it.copy(revealedPassphrase = null, isVerifyingToRevealPassphrase = false) }
     }
 
     /** Called when the user taps the problem stuck sync shows. */

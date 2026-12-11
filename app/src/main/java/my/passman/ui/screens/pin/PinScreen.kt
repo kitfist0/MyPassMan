@@ -6,6 +6,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Fingerprint
@@ -60,12 +61,12 @@ fun PinScreen(
         )
     }
 
-    BackHandler(enabled = state.mode == PinMode.SET || state.mode == PinMode.CONFIRM) {
+    BackHandler(enabled = state.mode != PinMode.UNLOCK) {
         onBack()
     }
 
     LaunchedEffect(state.mode, fingerprintEnabled) {
-        if (state.mode == PinMode.UNLOCK && fingerprintEnabled && viewModel.isFingerprintAvailable) {
+        if (state.mode.checksExistingPin && fingerprintEnabled && viewModel.isFingerprintAvailable) {
             triggerFingerprintUnlock()
         }
     }
@@ -82,7 +83,16 @@ fun PinScreen(
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    Scaffold { padding ->
+    Scaffold(
+        topBar = {
+            if (state.mode == PinMode.VERIFY) {
+                // Unlike the lock screen, a confirmation can be cancelled.
+                IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(4.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_description))
+                }
+            }
+        },
+    ) { padding ->
         if (isLandscape) {
             Row(
                 modifier =
@@ -135,6 +145,7 @@ private fun PinHeader(
                     PinMode.SET -> stringResource(R.string.pin_title_set)
                     PinMode.CONFIRM -> stringResource(R.string.pin_title_confirm)
                     PinMode.UNLOCK -> stringResource(R.string.pin_title_unlock)
+                    PinMode.VERIFY -> stringResource(R.string.pin_title_verify)
                 },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
@@ -152,7 +163,7 @@ private fun PinHeader(
                 when (state.mode) {
                     PinMode.SET -> 6
                     PinMode.CONFIRM -> state.expectedLength
-                    PinMode.UNLOCK -> state.pin.length
+                    PinMode.UNLOCK, PinMode.VERIFY -> state.pin.length
                 }
             repeat(dotCount) { index ->
                 val isVisible = state.mode != PinMode.SET || index < state.pin.length.coerceAtLeast(4)

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,13 +29,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.SyncProvider
+import my.passman.ui.screens.pin.PinMode
+import my.passman.ui.screens.pin.PinScreen
+import my.passman.ui.screens.pin.PinViewModel
 import my.passman.util.PasswordValidator
+import java.util.UUID
 
 /** The cloud sync page: the provider and account, syncing, the passphrase and the cloud backup. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,6 +55,9 @@ fun SyncSettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     BackHandler { onBack() }
+
+    // The passphrase must not stay on screen behind the recents preview or the lock screen.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.hidePassphrase() }
 
     val driveConsentLauncher =
         rememberLauncherForActivityResult(
@@ -204,6 +216,28 @@ fun SyncSettingsScreen(
         }
     }
 
+    state.revealedPassphrase?.let { passphrase ->
+        SettingsDialog(
+            title = stringResource(R.string.show_passphrase_title),
+            onDismissRequest = { viewModel.hidePassphrase() },
+            actions = {
+                TextButton(onClick = { viewModel.hidePassphrase() }) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                Text(stringResource(R.string.show_passphrase_text))
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = passphrase,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+
     if (state.showDisableSyncDialog) {
         SettingsDialog(
             title = stringResource(R.string.disable_sync_title),
@@ -247,74 +281,90 @@ fun SyncSettingsScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_cloud_sync)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_description))
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            if (state.syncProvider == SyncProvider.NONE) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
-                ) {
-                    Button(
-                        onClick = { viewModel.connectSelectedProvider() },
-                        enabled = !state.isWorking,
-                        modifier = Modifier.width(240.dp).height(56.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.sync_settings_connect),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-        },
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            // Fixed height either way, so the page does not jump when work starts or ends.
-            Box(modifier = Modifier.fillMaxWidth().height(4.dp)) {
-                if (state.isWorking) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        // No horizontal padding, as in Settings: the items' own 16dp inset, and the
-                        // text's, puts them under the back arrow.
-                        .padding(vertical = 12.dp),
-            ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.settings_cloud_sync)) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_description))
+                        }
+                    },
+                )
+            },
+            bottomBar = {
                 if (state.syncProvider == SyncProvider.NONE) {
-                    SyncOffContent(
-                        selectedProvider = state.selectedProvider,
-                        enabled = !state.isWorking,
-                        onSelect = viewModel::selectProvider,
-                    )
-                } else {
-                    state.syncProblem?.let { problem ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                    ) {
+                        Button(
+                            onClick = { viewModel.connectSelectedProvider() },
+                            enabled = !state.isWorking,
+                            modifier = Modifier.width(240.dp).height(56.dp),
                         ) {
-                            SyncProblemRow(
-                                problem = problem,
-                                onClick = { viewModel.onSyncProblemClick() },
-                                horizontalPadding = 16.dp,
+                            Text(
+                                text = stringResource(R.string.sync_settings_connect),
+                                style = MaterialTheme.typography.titleMedium,
                             )
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
                     }
-                    SyncActionsCard(state = state, viewModel = viewModel)
+                }
+            },
+        ) { padding ->
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                // Fixed height either way, so the page does not jump when work starts or ends.
+                Box(modifier = Modifier.fillMaxWidth().height(4.dp)) {
+                    if (state.isWorking) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            // No horizontal padding, as in Settings: the items' own 16dp inset, and the
+                            // text's, puts them under the back arrow.
+                            .padding(vertical = 12.dp),
+                ) {
+                    if (state.syncProvider == SyncProvider.NONE) {
+                        SyncOffContent(
+                            selectedProvider = state.selectedProvider,
+                            enabled = !state.isWorking,
+                            onSelect = viewModel::selectProvider,
+                        )
+                    } else {
+                        state.syncProblem?.let { problem ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                            ) {
+                                SyncProblemRow(
+                                    problem = problem,
+                                    onClick = { viewModel.onSyncProblemClick() },
+                                    horizontalPadding = 16.dp,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+                        SyncActionsCard(state = state, viewModel = viewModel)
+                    }
                 }
             }
+        }
+        if (state.isVerifyingToRevealPassphrase) {
+            // A new session each time, or a PIN screen that already succeeded would pass at once.
+            val sessionKey = remember { UUID.randomUUID().toString() }
+            val pinViewModel: PinViewModel =
+                hiltViewModel(
+                    key = "pin-verify-$sessionKey",
+                    creationCallback = { factory: PinViewModel.Factory -> factory.create(PinMode.VERIFY) },
+                )
+            PinScreen(
+                viewModel = pinViewModel,
+                onBack = { viewModel.cancelRevealPassphrase() },
+                onSuccess = { viewModel.onRevealPassphraseVerified() },
+            )
         }
     }
 }
@@ -403,6 +453,13 @@ private fun SyncActionsCard(
             leadingContent = { SettingsIcon(Icons.Outlined.Sync) },
             modifier = Modifier.clickable(enabled = enabled) { viewModel.syncNow() },
         )
+        if (state.canRevealPassphrase) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.sync_settings_show_passphrase)) },
+                leadingContent = { SettingsIcon(Icons.Outlined.Visibility) },
+                modifier = Modifier.clickable(enabled = enabled) { viewModel.onRevealPassphraseClick() },
+            )
+        }
         ListItem(
             headlineContent = { Text(stringResource(R.string.sync_settings_change_passphrase)) },
             leadingContent = { SettingsIcon(Icons.Outlined.Key) },

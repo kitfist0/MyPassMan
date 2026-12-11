@@ -52,6 +52,7 @@ class SyncSettingsViewModelTest {
     private val syncAccountEmail = MutableStateFlow<String?>(null)
     private val lastSyncedAt = MutableStateFlow<Long?>(null)
     private val syncProblem = MutableStateFlow<SyncProblem?>(null)
+    private val pinHash = MutableStateFlow<String?>(null)
 
     private val settingsRepository =
         mockk<SettingsRepository>(relaxUnitFun = true) {
@@ -59,6 +60,7 @@ class SyncSettingsViewModelTest {
             every { syncAccountEmail } returns this@SyncSettingsViewModelTest.syncAccountEmail
             every { lastSyncedAt } returns this@SyncSettingsViewModelTest.lastSyncedAt
             every { syncProblem } returns this@SyncSettingsViewModelTest.syncProblem
+            every { pinHash } returns this@SyncSettingsViewModelTest.pinHash
             coEvery { setSyncAccount(any(), any()) } answers {
                 this@SyncSettingsViewModelTest.syncProvider.value = firstArg()
                 this@SyncSettingsViewModelTest.syncAccountEmail.value = secondArg()
@@ -1344,6 +1346,114 @@ class SyncSettingsViewModelTest {
                 coVerify(exactly = 0) { googleSyncManager.authorize() }
                 assertTrue(vm.state.showSyncPassphraseDialog)
                 assertEquals(SyncPassphraseMode.NEW, vm.state.syncPassphraseMode)
+            }
+    }
+
+    @Nested
+    inner class RevealPassphrase {
+        @BeforeEach
+        fun linkWithPin() {
+            syncProvider.value = SyncProvider.GOOGLE_DRIVE
+            syncAccountEmail.value = "user@gmail.com"
+            pinHash.value = "hash"
+            coEvery { settingsRepository.getSyncPassphrase() } returns "secret phrase".toCharArray()
+        }
+
+        @Test
+        fun offered_onlyWithLinkedSyncAndPin() =
+            runTest {
+                val vm = viewModel()
+                assertTrue(vm.state.canRevealPassphrase)
+
+                pinHash.value = null
+                advanceUntilIdle()
+                assertFalse(vm.state.canRevealPassphrase)
+
+                pinHash.value = "hash"
+                syncProvider.value = SyncProvider.NONE
+                advanceUntilIdle()
+                assertFalse(vm.state.canRevealPassphrase)
+            }
+
+        @Test
+        fun asksForThePin_beforeShowingIt() =
+            runTest {
+                val vm = viewModel()
+
+                vm.onRevealPassphraseClick()
+                advanceUntilIdle()
+
+                assertTrue(vm.state.isVerifyingToRevealPassphrase)
+                assertNull(vm.state.revealedPassphrase)
+                coVerify(exactly = 0) { settingsRepository.getSyncPassphrase() }
+            }
+
+        @Test
+        fun afterThePin_showsIt_untilHidden() =
+            runTest {
+                val vm = viewModel()
+                vm.onRevealPassphraseClick()
+
+                vm.onRevealPassphraseVerified()
+                advanceUntilIdle()
+
+                assertFalse(vm.state.isVerifyingToRevealPassphrase)
+                assertEquals("secret phrase", vm.state.revealedPassphrase)
+
+                vm.hidePassphrase()
+                advanceUntilIdle()
+                assertNull(vm.state.revealedPassphrase)
+            }
+
+        @Test
+        fun cancellingThePin_showsNothing() =
+            runTest {
+                val vm = viewModel()
+                vm.onRevealPassphraseClick()
+
+                vm.cancelRevealPassphrase()
+                advanceUntilIdle()
+
+                assertFalse(vm.state.isVerifyingToRevealPassphrase)
+                assertNull(vm.state.revealedPassphrase)
+            }
+
+        @Test
+        fun verifiedWithoutAsking_isIgnored() =
+            runTest {
+                val vm = viewModel()
+
+                vm.onRevealPassphraseVerified()
+                advanceUntilIdle()
+
+                assertNull(vm.state.revealedPassphrase)
+                coVerify(exactly = 0) { settingsRepository.getSyncPassphrase() }
+            }
+
+        @Test
+        fun withoutPin_clickDoesNothing() =
+            runTest {
+                pinHash.value = null
+                val vm = viewModel()
+
+                vm.onRevealPassphraseClick()
+                advanceUntilIdle()
+
+                assertFalse(vm.state.isVerifyingToRevealPassphrase)
+            }
+
+        @Test
+        fun passphraseNotStored_saysSo() =
+            runTest {
+                coEvery { settingsRepository.getSyncPassphrase() } returns null
+                val vm = viewModel()
+                vm.onRevealPassphraseClick()
+
+                vm.onRevealPassphraseVerified()
+                advanceUntilIdle()
+
+                assertNull(vm.state.revealedPassphrase)
+                assertEquals(toast(R.string.sync_passphrase_not_stored), toasts())
             }
     }
 }

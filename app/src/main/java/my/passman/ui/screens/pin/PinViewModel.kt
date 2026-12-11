@@ -37,7 +37,7 @@ class PinViewModel @AssistedInject constructor(
     private var firstEnteredPin: String = ""
 
     init {
-        if (mode == PinMode.UNLOCK) {
+        if (mode.checksExistingPin) {
             viewModelScope.launch {
                 settingsRepository.pinLength.collect { length ->
                     _uiState.update { it.copy(expectedLength = length) }
@@ -117,7 +117,7 @@ class PinViewModel @AssistedInject constructor(
                     }
                 }
 
-                PinMode.UNLOCK -> {
+                PinMode.UNLOCK, PinMode.VERIFY -> {
                     _uiState.update { it.copy(isValidating = true) }
                     delay(500.milliseconds)
                     val storedHash = settingsRepository.pinHash.first()
