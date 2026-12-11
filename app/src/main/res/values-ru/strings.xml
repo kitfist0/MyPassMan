@@ -160,6 +160,7 @@
     <string name="sync_up_to_date">Уже актуально</string>
     <string name="sync_error">Ошибка синхронизации: %s</string>
     <string name="sync_settings_off_message">Синхронизируйте записи между устройствами через своё облачное хранилище. Данные шифруются на этом устройстве перед загрузкой.</string>
+    <string name="sync_settings_connect">Подключить</string>
     <string name="sync_settings_one_provider">Подключить можно только одно облако.</string>
     <string name="sync_settings_provider">Облако и аккаунт</string>
     <string name="sync_settings_change_passphrase">Сменить пароль синхронизации</string>

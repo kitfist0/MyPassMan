@@ -1301,4 +1301,47 @@ class SyncSettingsViewModelTest {
                 coVerify(exactly = 0) { settingsRepository.clearSyncState() }
             }
     }
+
+    @Nested
+    inner class ProviderSelection {
+        @Test
+        fun nothingSelected_connectDoesNothing() =
+            runTest {
+                val vm = viewModel()
+
+                vm.connectSelectedProvider()
+                advanceUntilIdle()
+
+                assertNull(vm.state.selectedProvider)
+                coVerify(exactly = 0) { googleSyncManager.authorize() }
+                coVerify(exactly = 0) { yandexAuthManager.authorize() }
+            }
+
+        @Test
+        fun selectingAnotherProvider_replacesTheSelection() =
+            runTest {
+                val vm = viewModel()
+
+                vm.selectProvider(SyncProvider.GOOGLE_DRIVE)
+                vm.selectProvider(SyncProvider.YANDEX_DISK)
+                advanceUntilIdle()
+
+                assertEquals(SyncProvider.YANDEX_DISK, vm.state.selectedProvider)
+            }
+
+        @Test
+        fun connect_startsLinkingTheSelectedProvider() =
+            runTest {
+                coEvery { yandexAuthManager.authorize() } returns YandexAuthResult.Authorized("token")
+                val vm = viewModel()
+
+                vm.selectProvider(SyncProvider.YANDEX_DISK)
+                vm.connectSelectedProvider()
+                advanceUntilIdle()
+
+                coVerify(exactly = 0) { googleSyncManager.authorize() }
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                assertEquals(SyncPassphraseMode.NEW, vm.state.syncPassphraseMode)
+            }
+    }
 }

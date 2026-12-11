@@ -5,15 +5,17 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.outlined.AddLink
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -22,7 +24,9 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -253,6 +257,21 @@ fun SyncSettingsScreen(
                 },
             )
         },
+        bottomBar = {
+            if (state.syncProvider == SyncProvider.NONE) {
+                Button(
+                    onClick = { viewModel.connectSelectedProvider() },
+                    enabled = state.selectedProvider != null && !state.isWorking,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(16.dp),
+                ) {
+                    Text(stringResource(R.string.sync_settings_connect))
+                }
+            }
+        },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             // Fixed height either way, so the page does not jump when work starts or ends.
@@ -268,8 +287,9 @@ fun SyncSettingsScreen(
             ) {
                 if (state.syncProvider == SyncProvider.NONE) {
                     SyncOffContent(
+                        selectedProvider = state.selectedProvider,
                         enabled = !state.isWorking,
-                        onConnect = viewModel::onSyncProviderSelected,
+                        onSelect = viewModel::selectProvider,
                     )
                 } else {
                     state.syncProblem?.let { problem ->
@@ -288,11 +308,12 @@ fun SyncSettingsScreen(
     }
 }
 
-/** Sync is off: one button per provider, of which only one can be linked at a time. */
+/** Sync is off: the providers to pick one from; the Connect button below links it. */
 @Composable
 private fun SyncOffContent(
+    selectedProvider: SyncProvider?,
     enabled: Boolean,
-    onConnect: (SyncProvider) -> Unit,
+    onSelect: (SyncProvider) -> Unit,
 ) {
     Text(
         text = stringResource(R.string.sync_settings_off_message),
@@ -303,11 +324,32 @@ private fun SyncOffContent(
     Spacer(modifier = Modifier.height(16.dp))
     SettingsCard {
         listOf(SyncProvider.GOOGLE_DRIVE, SyncProvider.YANDEX_DISK).forEach { provider ->
+            val selected = provider == selectedProvider
             ListItem(
                 headlineContent = { Text(syncProviderLabel(provider)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.Cloud) },
-                trailingContent = { SettingsIcon(Icons.Outlined.AddLink) },
-                modifier = Modifier.clickable(enabled = enabled) { onConnect(provider) },
+                leadingContent = {
+                    Image(
+                        painter = painterResource(providerLogo(provider)),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                    )
+                },
+                trailingContent = {
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
+                modifier =
+                    Modifier.selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(provider) },
+                    ),
             )
         }
     }
@@ -319,6 +361,12 @@ private fun SyncOffContent(
         modifier = Modifier.padding(horizontal = 8.dp),
     )
 }
+
+private fun providerLogo(provider: SyncProvider): Int =
+    when (provider) {
+        SyncProvider.YANDEX_DISK -> R.drawable.ic_provider_yandex_disk
+        SyncProvider.GOOGLE_DRIVE, SyncProvider.NONE -> R.drawable.ic_provider_google_drive
+    }
 
 @Composable
 private fun SyncActionsCard(

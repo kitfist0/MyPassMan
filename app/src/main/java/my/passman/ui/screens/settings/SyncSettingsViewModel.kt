@@ -57,6 +57,7 @@ class SyncSettingsViewModel @Inject constructor(
         val isSyncPassphraseWrong: Boolean = false,
         val showDisableSyncDialog: Boolean = false,
         val showDeleteBackupDialog: Boolean = false,
+        val selectedProvider: SyncProvider? = null,
     )
 
     private data class SyncSettings(
@@ -88,6 +89,7 @@ class SyncSettingsViewModel @Inject constructor(
                 isSyncPassphraseWrong = dialogs.isSyncPassphraseWrong,
                 showDisableSyncDialog = dialogs.showDisableSyncDialog,
                 showDeleteBackupDialog = dialogs.showDeleteBackupDialog,
+                selectedProvider = dialogs.selectedProvider,
             )
         }.stateIn(
             viewModelScope,
@@ -194,6 +196,16 @@ class SyncSettingsViewModel @Inject constructor(
         pendingSyncAccountEmail = null
         isSelectingAccount = true
         viewModelScope.launch { requestAccount(provider) }
+    }
+
+    /** Picks the provider to connect to while sync is off; only one can be linked. */
+    fun selectProvider(provider: SyncProvider) {
+        _dialogState.update { it.copy(selectedProvider = provider) }
+    }
+
+    /** Starts linking the provider picked with [selectProvider]. */
+    fun connectSelectedProvider() {
+        _dialogState.value.selectedProvider?.let(::onSyncProviderSelected)
     }
 
     /** Called when the user taps the problem stuck sync shows. */
