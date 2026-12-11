@@ -97,15 +97,8 @@ internal fun SyncSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (isSyncEnabled) {
-                    val lastSyncedLabel =
-                        lastSyncedAt?.let {
-                            stringResource(
-                                R.string.settings_drive_sync_last_synced,
-                                SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(it)),
-                            )
-                        } ?: stringResource(R.string.settings_drive_sync_never)
                     Text(
-                        text = lastSyncedLabel,
+                        text = lastSyncedLabel(lastSyncedAt),
                         style = MaterialTheme.typography.bodySmall,
                         color = contentColor.copy(alpha = 0.75f),
                     )
@@ -127,8 +120,19 @@ internal fun SyncSummaryCard(
     }
 }
 
+/** "Last synced: <when>", or that this device never synced. */
 @Composable
-private fun SyncProblemRow(
+internal fun lastSyncedLabel(lastSyncedAt: Long?): String =
+    lastSyncedAt?.let {
+        stringResource(
+            R.string.settings_drive_sync_last_synced,
+            SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(it)),
+        )
+    } ?: stringResource(R.string.settings_drive_sync_never)
+
+/** The problem stuck sync has; tapping it starts the fix. */
+@Composable
+internal fun SyncProblemRow(
     problem: SyncProblem,
     onClick: () -> Unit,
 ) {

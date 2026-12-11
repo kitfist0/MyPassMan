@@ -266,22 +266,21 @@ fun SyncSettingsScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
-                SyncSummaryCard(
-                    syncProvider = state.syncProvider,
-                    accountEmail = state.syncAccountEmail,
-                    lastSyncedAt = state.lastSyncedAt,
-                    problem = state.syncProblem,
-                    onClick = { viewModel.showSyncProviderDialog() },
-                    onProblemClick = { viewModel.onSyncProblemClick() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
                 if (state.syncProvider == SyncProvider.NONE) {
                     SyncOffContent(
                         enabled = !state.isWorking,
                         onConnect = viewModel::onSyncProviderSelected,
                     )
                 } else {
+                    state.syncProblem?.let { problem ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        ) {
+                            SyncProblemRow(problem = problem, onClick = { viewModel.onSyncProblemClick() })
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                     SyncActionsCard(state = state, viewModel = viewModel)
                 }
             }
@@ -341,6 +340,7 @@ private fun SyncActionsCard(
         )
         ListItem(
             headlineContent = { Text(stringResource(R.string.settings_drive_sync_now)) },
+            supportingContent = { Text(lastSyncedLabel(state.lastSyncedAt)) },
             leadingContent = { SettingsIcon(Icons.Outlined.Sync) },
             modifier = Modifier.clickable(enabled = enabled) { viewModel.syncNow() },
         )
