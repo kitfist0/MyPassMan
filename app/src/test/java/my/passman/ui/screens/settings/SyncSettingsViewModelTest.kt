@@ -166,19 +166,6 @@ class SyncSettingsViewModelTest {
     @Nested
     inner class SyncSetup {
         @Test
-        fun selectingProvider_closesProviderDialog() =
-            runTest {
-                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
-                val vm = viewModel()
-                vm.showSyncProviderDialog()
-
-                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
-                advanceUntilIdle()
-
-                assertFalse(vm.state.showSyncProviderDialog)
-            }
-
-        @Test
         fun google_authorized_asksPassphraseThenEnablesAndSyncs() =
             runTest {
                 coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
@@ -1055,7 +1042,6 @@ class SyncSettingsViewModelTest {
             val vm = viewModel()
             val dialogs =
                 listOf(
-                    Triple(vm::showSyncProviderDialog, vm::dismissSyncProviderDialog, SyncSettingsScreenState::showSyncProviderDialog),
                     Triple(vm::showDisableSyncDialog, vm::dismissDisableSyncDialog, SyncSettingsScreenState::showDisableSyncDialog),
                     Triple(vm::showDeleteBackupDialog, vm::dismissDeleteBackupDialog, SyncSettingsScreenState::showDeleteBackupDialog),
                 )

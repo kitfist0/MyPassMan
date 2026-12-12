@@ -51,7 +51,6 @@ class SyncSettingsViewModel @Inject constructor(
     val events: ReceiveChannel<SyncSettingsEvent> = _events
 
     private data class DialogState(
-        val showSyncProviderDialog: Boolean = false,
         val showSyncPassphraseDialog: Boolean = false,
         val syncPassphraseMode: SyncPassphraseMode = SyncPassphraseMode.NEW,
         val isSyncPassphraseWrong: Boolean = false,
@@ -89,7 +88,6 @@ class SyncSettingsViewModel @Inject constructor(
                 lastSyncedAt = sync.lastSyncedAt,
                 syncProblem = sync.problem,
                 isWorking = working,
-                showSyncProviderDialog = dialogs.showSyncProviderDialog,
                 showSyncPassphraseDialog = dialogs.showSyncPassphraseDialog,
                 syncPassphraseMode = dialogs.syncPassphraseMode,
                 isSyncPassphraseWrong = dialogs.isSyncPassphraseWrong,
@@ -135,14 +133,6 @@ class SyncSettingsViewModel @Inject constructor(
 
     // The passphrase a change replaces, put back if the change does not go through.
     private var passphraseBeforeChange: CharArray? = null
-
-    fun showSyncProviderDialog() {
-        _dialogState.update { it.copy(showSyncProviderDialog = true) }
-    }
-
-    fun dismissSyncProviderDialog() {
-        _dialogState.update { it.copy(showSyncProviderDialog = false) }
-    }
 
     fun dismissSyncPassphraseDialog() {
         _dialogState.update { it.copy(showSyncPassphraseDialog = false) }
@@ -193,13 +183,12 @@ class SyncSettingsViewModel @Inject constructor(
     }
 
     /**
-     * Called after the user picks a provider from the sync provider dialog. The account (Google
+     * Starts linking [provider] while sync is off (see [connectSelectedProvider]). The account (Google
      * consent / Yandex login) is chosen first — [onAccountSelected] only opens the passphrase
      * dialog once that succeeds — so a passphrase is never asked for before an account exists to
      * sync it to.
      */
     fun onSyncProviderSelected(provider: SyncProvider) {
-        _dialogState.update { it.copy(showSyncProviderDialog = false) }
         if (provider == SyncProvider.NONE) return
         pendingSyncProvider = provider
         pendingSyncAccountEmail = null

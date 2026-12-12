@@ -132,7 +132,6 @@
     <string name="settings_drive_sync_never">Never synced</string>
     <string name="settings_drive_sync_last_synced">Last synced: %1$s</string>
     <string name="settings_drive_sync_now">Sync now</string>
-    <string name="select_sync_provider">Select Cloud Provider</string>
     <string name="sync_provider_none">Off</string>
     <string name="sync_provider_google_drive">Google Drive</string>
     <string name="sync_provider_yandex_disk">Yandex Disk</string>

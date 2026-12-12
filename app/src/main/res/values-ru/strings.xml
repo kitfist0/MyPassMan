@@ -132,7 +132,6 @@
     <string name="settings_drive_sync_never">Ещё не синхронизировано</string>
     <string name="settings_drive_sync_last_synced">Последняя синхронизация: %1$s</string>
     <string name="settings_drive_sync_now">Синхронизировать сейчас</string>
-    <string name="select_sync_provider">Выбор облачного хранилища</string>
     <string name="sync_provider_none">Выключено</string>
     <string name="sync_provider_google_drive">Google Диск</string>
     <string name="sync_provider_yandex_disk">Яндекс Диск</string>

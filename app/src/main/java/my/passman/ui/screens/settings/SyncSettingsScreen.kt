@@ -191,31 +191,6 @@ fun SyncSettingsScreen(
         }
     }
 
-    if (state.showSyncProviderDialog) {
-        SettingsDialog(
-            title = stringResource(R.string.select_sync_provider),
-            onDismissRequest = { viewModel.dismissSyncProviderDialog() },
-            actions = {
-                TextButton(onClick = { viewModel.dismissSyncProviderDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        ) {
-            Column {
-                SettingsOptionRow(
-                    label = stringResource(R.string.sync_provider_google_drive),
-                    selected = state.syncProvider == SyncProvider.GOOGLE_DRIVE,
-                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE) },
-                )
-                SettingsOptionRow(
-                    label = stringResource(R.string.sync_provider_yandex_disk),
-                    selected = state.syncProvider == SyncProvider.YANDEX_DISK,
-                    onClick = { viewModel.onSyncProviderSelected(SyncProvider.YANDEX_DISK) },
-                )
-            }
-        }
-    }
-
     state.revealedPassphrase?.let { passphrase ->
         SettingsDialog(
             title = stringResource(R.string.show_passphrase_title),
@@ -444,8 +419,8 @@ private fun SyncActionsCard(
                         .joinToString(" · "),
                 )
             },
+            // Not clickable: to move to another cloud, the user turns sync off and picks again.
             leadingContent = { SettingsIcon(Icons.Outlined.Cloud) },
-            modifier = Modifier.clickable(enabled = enabled) { viewModel.showSyncProviderDialog() },
         )
         ListItem(
             headlineContent = { Text(stringResource(R.string.settings_drive_sync_now)) },
