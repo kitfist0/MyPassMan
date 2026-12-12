@@ -251,6 +251,7 @@ fun RecordListScreen(
                             serviceIcon = {
                                 ServiceIcon(
                                     name = item.record.name,
+                                    website = item.record.website,
                                     showIcon = state.showServiceIcons,
                                 )
                             },

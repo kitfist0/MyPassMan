@@ -33,4 +33,33 @@ class ServiceDomainsTest {
     fun noDomain_forNamesThatNameNoKnownService(name: String) {
         assertNull(ServiceDomains.of(name))
     }
+
+    @ParameterizedTest
+    @CsvSource(
+        "example.com, example.com",
+        "  https://www.Example.com/login?next=/ , example.com",
+        "http://user:pass@shop.example.co.uk:8443/cart, shop.example.co.uk",
+        "accounts.google.com/signin, accounts.google.com",
+        "госуслуги.рф, xn--c1aapkosapc.xn--p1ai",
+        "https://дія.укр/, xn--d1a8cua.xn--j1amh",
+    )
+    fun websiteGivesTheDomain(
+        website: String,
+        domain: String,
+    ) {
+        assertEquals(domain, ServiceDomains.fromWebsite(website))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "   ", "localhost", "not a site", "example", "../../etc/passwd", "exa mple.com", "-bad-.com"])
+    fun noDomain_forSitesThatAreNotDomains(website: String) {
+        assertNull(ServiceDomains.fromWebsite(website))
+    }
+
+    @org.junit.jupiter.api.Test
+    fun theWebsite_winsOverTheName_andTheNameIsTheFallback() {
+        assertEquals("github.example.com", ServiceDomains.of("GitHub", "github.example.com"))
+        assertEquals("github.com", ServiceDomains.of("GitHub", ""))
+        assertEquals("github.com", ServiceDomains.of("GitHub", "not a site"))
+    }
 }

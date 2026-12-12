@@ -32,6 +32,9 @@ data class Record(
     val login: String,
     val secret: String,
     val comment: String,
+    /** The service's site, as the user typed it; its domain picks the record's icon. */
+    @ColumnInfo(defaultValue = "")
+    val website: String = "",
     /** The record's tag, by [Tag.uuid]. */
     @ColumnInfo(name = "tag_uuid")
     val tagUuid: String? = null,

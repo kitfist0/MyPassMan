@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -289,6 +290,21 @@ fun EditRecordScreen(
                         singleLine = true,
                     )
                 }
+
+                OutlinedTextField(
+                    value = state.website,
+                    onValueChange = viewModel::onWebsiteChange,
+                    label = { Text(stringResource(R.string.label_website)) },
+                    placeholder = { Text("example.com") },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next,
+                        ),
+                    singleLine = true,
+                )
 
                 with(sharedTransitionScope) {
                     OutlinedTextField(

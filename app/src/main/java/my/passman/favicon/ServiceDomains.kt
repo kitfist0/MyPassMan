@@ -1,12 +1,45 @@
 package my.passman.favicon
 
+import java.net.IDN
+
 /**
- * Guesses the website of the service a record is for. Records have no address field, so this
- * goes by the name: a domain written in it ("mail.ru", "https://example.com/login"), or the name
- * of a well-known service. Anything else gets no icon rather than a wrong one.
+ * Finds the domain of the service a record is for: from its site when the user gave one, else a
+ * guess from its name, a domain written in it ("mail.ru") or the name of a well-known service.
+ * Anything else gets no icon rather than a wrong one.
  */
 object ServiceDomains {
+    private const val MAX_DOMAIN_LENGTH = 253
+
+    /** Labels of letters, digits and inner hyphens: nothing that could change the icon request. */
+    private val SAFE_DOMAIN = Regex("""(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,24}|xn--[a-z0-9-]+)""")
+
     private val domainInName = Regex("""(?:^|[\s/@(])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24})(?=$|[\s/:?#)])""")
+
+    /**
+     * The domain of the record's [website] when set, else a guess from its [name] (see [of]).
+     * Only the domain ever leaves the device, so a path or login typed into the site stays here.
+     */
+    fun of(
+        name: String,
+        website: String,
+    ): String? = fromWebsite(website) ?: of(name)
+
+    /** "https://www.Example.com/login" → "example.com"; "госуслуги.рф" → its punycode. */
+    fun fromWebsite(website: String): String? {
+        val text = website.trim().lowercase()
+        if (text.isEmpty()) return null
+        val host =
+            text
+                .substringAfter("://")
+                .substringBefore('/')
+                .substringBefore('?')
+                .substringBefore('#')
+                .substringAfterLast('@')
+                .substringBefore(':')
+                .removePrefix("www.")
+        val ascii = runCatching { IDN.toASCII(host).lowercase() }.getOrNull() ?: return null
+        return ascii.takeIf { it.length <= MAX_DOMAIN_LENGTH && SAFE_DOMAIN.matches(it) }
+    }
 
     fun of(name: String): String? {
         val lowercase = name.trim().lowercase()

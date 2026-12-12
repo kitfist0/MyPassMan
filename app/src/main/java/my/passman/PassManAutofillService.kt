@@ -164,6 +164,7 @@ class PassManAutofillService : AutofillService() {
                     login = username,
                     secret = password,
                     comment = "Saved via autofill",
+                    website = parsed.webDomain ?: "",
                     tagUuid = null
                 )
                 runCatching { recordRepository.saveRecord(record) }

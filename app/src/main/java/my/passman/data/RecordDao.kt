@@ -25,7 +25,10 @@ interface RecordDao {
     suspend fun deleteRecordByUuid(uuid: String)
 
     @Transaction
-    @Query("SELECT * FROM records WHERE name LIKE '%' || :searchQuery || '%' OR login LIKE '%' || :searchQuery || '%'")
+    @Query(
+        "SELECT * FROM records WHERE name LIKE '%' || :searchQuery || '%' OR login LIKE '%' || :searchQuery || '%' " +
+            "OR website LIKE '%' || :searchQuery || '%'",
+    )
     fun searchRecords(searchQuery: String): Flow<List<RecordWithTag>>
 
     @Query("SELECT * FROM records")

@@ -57,6 +57,7 @@
     <string name="delete_description">Delete</string>
     <string name="save">Save</string>
     <string name="label_name">Name</string>
+    <string name="label_website">Website</string>
     <string name="label_login">Login</string>
     <string name="label_secret">Secret</string>
     <string name="label_comment">Comment</string>
@@ -189,5 +190,5 @@
     <string name="auto_lock_5_minutes">5 minutes</string>
     <string name="no_record_open">Select a record or add a new one</string>
     <string name="settings_service_icons">Service Icons</string>
-    <string name="settings_service_icons_hint">Downloaded from DuckDuckGo by the domain in the record name. Only the domain is sent.</string>
+    <string name="settings_service_icons_hint">Downloaded from DuckDuckGo by the record\'s site or name. Only the domain is sent.</string>
 </resources>

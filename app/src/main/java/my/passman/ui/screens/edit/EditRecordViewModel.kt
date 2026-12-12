@@ -39,18 +39,20 @@ class EditRecordViewModel @AssistedInject constructor(
     private var originalLogin: String = ""
     private var originalSecret: String = ""
     private var originalComment: String = ""
+    private var originalWebsite: String = ""
     private var originalTagUuid: String? = null
     private var originalCreated: Long = 0
     private var originalUuid: String? = null
 
     private fun EditRecordScreenState.hasChanges(): Boolean {
-        if (isLoading || recordId == null && name.isEmpty() && login.isEmpty() && secret.isEmpty() && comment.isEmpty()) {
-            return false
-        }
+        val isBlankNewRecord =
+            recordId == null && listOf(name, website, login, secret, comment).all { it.isEmpty() }
+        if (isLoading || isBlankNewRecord) return false
         return name != originalName ||
             login != originalLogin ||
             secret != originalSecret ||
             comment != originalComment ||
+            website != originalWebsite ||
             selectedTagUuid != originalTagUuid
     }
 
@@ -86,6 +88,7 @@ class EditRecordViewModel @AssistedInject constructor(
                     originalLogin = record.login
                     originalSecret = record.secret
                     originalComment = record.comment
+                    originalWebsite = record.website
                     originalTagUuid = record.tagUuid
                     originalCreated = record.created
                     originalUuid = record.uuid
@@ -97,6 +100,7 @@ class EditRecordViewModel @AssistedInject constructor(
                             login = record.login,
                             secret = record.secret,
                             comment = record.comment,
+                            website = record.website,
                             selectedTagUuid = record.tagUuid,
                             canSave = false,
                             created = record.created,
@@ -112,6 +116,10 @@ class EditRecordViewModel @AssistedInject constructor(
 
     fun onNameChange(value: String) {
         update { it.copy(name = value) }
+    }
+
+    fun onWebsiteChange(value: String) {
+        update { it.copy(website = value.replace("\n", "")) }
     }
 
     fun onLoginChange(value: String) {
@@ -172,6 +180,7 @@ class EditRecordViewModel @AssistedInject constructor(
                 login = state.login.trim(),
                 secret = state.secret,
                 comment = state.comment.trim(),
+                website = state.website.trim(),
                 tagUuid = state.selectedTagUuid,
             )
         viewModelScope.launch { recordRepository.saveRecord(record).onFailure { eventBus.reportVaultError(it) } }

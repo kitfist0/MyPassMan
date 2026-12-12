@@ -28,10 +28,11 @@ import my.passman.favicon.ServiceDomains
 @Composable
 fun ServiceIcon(
     name: String,
+    website: String,
     showIcon: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val domain = if (showIcon) ServiceDomains.of(name) else null
+    val domain = if (showIcon) ServiceDomains.of(name, website) else null
     var isLoaded by remember(domain) { mutableStateOf(false) }
     Box(modifier = modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
         if (!isLoaded) LetterIcon(name)

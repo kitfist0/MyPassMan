@@ -45,6 +45,7 @@ class EditRecordViewModelTest {
             login = "me@example.com",
             secret = "s3cret",
             comment = "personal",
+            website = "mail.example.com",
             tagUuid = "tag-1",
         )
 
@@ -213,6 +214,7 @@ class EditRecordViewModelTest {
                 vm.onLoginChange(" john ")
                 vm.onSecretChange(" pa55 ")
                 vm.onCommentChange(" main account ")
+                vm.onWebsiteChange(" bank.example.com ")
                 vm.onTagChange("tag-2")
 
                 val before = System.currentTimeMillis()
@@ -227,6 +229,7 @@ class EditRecordViewModelTest {
                     assertEquals("john", login)
                     assertEquals(" pa55 ", secret, "the secret must be stored verbatim")
                     assertEquals("main account", comment)
+                    assertEquals("bank.example.com", website)
                     assertEquals("tag-2", tagUuid)
                     assertTrue(created in before..after)
                     assertEquals(created, modified)
@@ -301,6 +304,7 @@ class EditRecordViewModelTest {
                     assertEquals(existing.login, loaded.login)
                     assertEquals(existing.secret, loaded.secret)
                     assertEquals(existing.comment, loaded.comment)
+                    assertEquals(existing.website, loaded.website)
                     assertEquals(existing.tagUuid, loaded.selectedTagUuid)
                     assertEquals(existing.created, loaded.created)
                     assertEquals(existing.modified, loaded.modified)
@@ -333,6 +337,18 @@ class EditRecordViewModelTest {
 
                 vm.onTagChange(null)
                 assertTrue(vm.uiState.value.canSave)
+            }
+
+        @Test
+        fun changingTheWebsite_canBeSaved() =
+            runTest {
+                val vm = viewModel(existing.id)
+
+                vm.onWebsiteChange("mail.example.org")
+                assertTrue(vm.uiState.value.canSave)
+
+                vm.onWebsiteChange(existing.website)
+                assertFalse(vm.uiState.value.canSave)
             }
 
         @Test
