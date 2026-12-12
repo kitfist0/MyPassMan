@@ -276,13 +276,21 @@ fun SyncSettingsScreen(
                     ) {
                         Button(
                             onClick = { viewModel.connectSelectedProvider() },
-                            enabled = !state.isWorking,
+                            enabled = !state.isWorking && !state.isConnecting,
                             modifier = Modifier.width(240.dp).height(56.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.sync_settings_connect),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
+                            if (state.isConnecting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    strokeWidth = 2.dp,
+                                    color = LocalContentColor.current,
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.sync_settings_connect),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
                         }
                     }
                 }
@@ -291,7 +299,7 @@ fun SyncSettingsScreen(
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 // Fixed height either way, so the page does not jump when work starts or ends.
                 Box(modifier = Modifier.fillMaxWidth().height(4.dp)) {
-                    if (state.isWorking) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    if (state.isWorking || state.isConnecting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
                 Column(
                     modifier =
@@ -305,7 +313,7 @@ fun SyncSettingsScreen(
                     if (state.syncProvider == SyncProvider.NONE) {
                         SyncOffContent(
                             selectedProvider = state.selectedProvider,
-                            enabled = !state.isWorking,
+                            enabled = !state.isWorking && !state.isConnecting,
                             onSelect = viewModel::selectProvider,
                         )
                     } else {

@@ -1308,6 +1308,65 @@ class SyncSettingsViewModelTest {
             }
 
         @Test
+        fun connecting_lastsThroughThePassphrase_untilCancelled() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                val vm = viewModel()
+                assertFalse(vm.state.isConnecting)
+
+                vm.connectSelectedProvider()
+                advanceUntilIdle()
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                assertTrue(vm.state.isConnecting)
+
+                vm.dismissSyncPassphraseDialog()
+                advanceUntilIdle()
+                assertFalse(vm.state.isConnecting)
+            }
+
+        @Test
+        fun connecting_endsWhenSignInFails() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Failed("no account")
+                val vm = viewModel()
+
+                vm.connectSelectedProvider()
+                advanceUntilIdle()
+
+                assertFalse(vm.state.isConnecting)
+            }
+
+        @Test
+        fun connecting_lastsWhileWaitingForConsent_andEndsWhenDenied() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.ConsentRequired(consentIntent)
+                val vm = viewModel()
+
+                vm.connectSelectedProvider()
+                advanceUntilIdle()
+                assertTrue(vm.state.isConnecting)
+
+                vm.onDriveConsentResult(granted = false)
+                advanceUntilIdle()
+                assertFalse(vm.state.isConnecting)
+            }
+
+        @Test
+        fun connecting_endsOnceTheFirstSyncIsDone() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.sync() } returns SyncResult.Uploaded
+                val vm = viewModel()
+
+                vm.connectSelectedProvider()
+                advanceUntilIdle()
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                assertFalse(vm.state.isConnecting)
+            }
+
+        @Test
         fun selectingAnotherProvider_replacesTheSelection() =
             runTest {
                 val vm = viewModel()

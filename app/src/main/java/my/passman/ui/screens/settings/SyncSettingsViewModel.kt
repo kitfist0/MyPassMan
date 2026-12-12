@@ -45,6 +45,7 @@ class SyncSettingsViewModel @Inject constructor(
 ) : ViewModel() {
     private val _dialogState = MutableStateFlow(DialogState())
     private val isWorking = MutableStateFlow(false)
+    private val isConnecting = MutableStateFlow(false)
 
     // Only events that launch a sign-in screen go through here; toasts use the shared AppEventBus.
     private val _events = Channel<SyncSettingsEvent>(Channel.BUFFERED)
@@ -81,13 +82,14 @@ class SyncSettingsViewModel @Inject constructor(
         }
 
     val uiState: StateFlow<SyncSettingsScreenState> =
-        combine(syncSettings, _dialogState, isWorking) { sync, dialogs, working ->
+        combine(syncSettings, _dialogState, isWorking, isConnecting) { sync, dialogs, working, connecting ->
             SyncSettingsScreenState(
                 syncProvider = sync.provider,
                 syncAccountEmail = sync.accountEmail,
                 lastSyncedAt = sync.lastSyncedAt,
                 syncProblem = sync.problem,
                 isWorking = working,
+                isConnecting = connecting,
                 showSyncPassphraseDialog = dialogs.showSyncPassphraseDialog,
                 syncPassphraseMode = dialogs.syncPassphraseMode,
                 isSyncPassphraseWrong = dialogs.isSyncPassphraseWrong,
@@ -190,6 +192,7 @@ class SyncSettingsViewModel @Inject constructor(
      */
     fun onSyncProviderSelected(provider: SyncProvider) {
         if (provider == SyncProvider.NONE) return
+        isConnecting.value = true
         pendingSyncProvider = provider
         pendingSyncAccountEmail = null
         isSelectingAccount = true
@@ -349,6 +352,7 @@ class SyncSettingsViewModel @Inject constructor(
     }
 
     private fun abortAccountSelection() {
+        isConnecting.value = false
         isSelectingAccount = false
         isRepairingSync = false
         pendingSyncProvider = SyncProvider.NONE
@@ -553,6 +557,7 @@ class SyncSettingsViewModel @Inject constructor(
     /** The first sync of a new link went through: from now on, sync in the background too. */
     private fun finishSyncSetup() {
         if (isSettingUpSync) syncScheduler.enablePeriodicSync()
+        isConnecting.value = false
         isSettingUpSync = false
         isRepairingSync = false
         pendingAction = PendingAction.SYNC
@@ -573,6 +578,7 @@ class SyncSettingsViewModel @Inject constructor(
                 settingsRepository.clearSyncState()
             }
         }
+        isConnecting.value = false
         isSettingUpSync = false
         isRepairingSync = false
         pendingAction = PendingAction.SYNC
@@ -616,7 +622,10 @@ class SyncSettingsViewModel @Inject constructor(
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_error, result.message.toString())))
             }
 
-            else -> isSettingUpSync = false
+            else -> {
+                isConnecting.value = false
+                isSettingUpSync = false
+            }
         }
     }
 
