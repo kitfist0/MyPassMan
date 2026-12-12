@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,6 +43,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.AppTheme
+import my.passman.data.AutoLockTimeout
 import my.passman.data.SortOrder
 import my.passman.ui.components.HintBanner
 import my.passman.util.BiometricAuthenticator
@@ -152,6 +154,28 @@ fun SettingsScreen(
                         viewModel.dismissThemeDialog()
                     },
                 )
+            }
+        }
+    }
+
+    if (state.showAutoLockDialog) {
+        SettingsDialog(
+            title = stringResource(R.string.select_auto_lock),
+            onDismissRequest = { viewModel.dismissAutoLockDialog() },
+            actions = {
+                TextButton(onClick = { viewModel.dismissAutoLockDialog() }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        ) {
+            Column {
+                AutoLockTimeout.entries.forEach { timeout ->
+                    SettingsOptionRow(
+                        label = autoLockLabel(timeout),
+                        selected = state.autoLockTimeout == timeout,
+                        onClick = { viewModel.onAutoLockTimeoutChange(timeout) },
+                    )
+                }
             }
         }
     }
@@ -509,6 +533,14 @@ private fun GeneralSettingsCard(
                     modifier = Modifier.clickable { onFingerprintToggle(!state.isFingerprintEnabled) },
                 )
             }
+            if (state.isPinEnabled) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_auto_lock)) },
+                    leadingContent = { SettingsIcon(Icons.Outlined.Timer) },
+                    supportingContent = { Text(autoLockLabel(state.autoLockTimeout)) },
+                    modifier = Modifier.clickable { viewModel.showAutoLockDialog() },
+                )
+            }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_manage_tags)) },
                 leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Label) },
@@ -583,6 +615,17 @@ private fun ThemeSettingsCard(
         }
     }
 }
+
+@Composable
+private fun autoLockLabel(timeout: AutoLockTimeout): String =
+    stringResource(
+        when (timeout) {
+            AutoLockTimeout.IMMEDIATELY -> R.string.auto_lock_immediately
+            AutoLockTimeout.SECONDS_30 -> R.string.auto_lock_30_seconds
+            AutoLockTimeout.MINUTE_1 -> R.string.auto_lock_1_minute
+            AutoLockTimeout.MINUTES_5 -> R.string.auto_lock_5_minutes
+        },
+    )
 
 @Composable
 private fun ThemeListItem(

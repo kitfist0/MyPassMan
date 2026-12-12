@@ -120,7 +120,10 @@ class MainActivity : FragmentActivity() {
                 label = "ContentFadeIn",
             )
 
-            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onAppBackgrounded() }
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+                // A rotation stops this activity too, but the user has not left the app.
+                if (!isChangingConfigurations) viewModel.onAppBackgrounded()
+            }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onAppForegrounded() }
 
             val focusManager = LocalFocusManager.current

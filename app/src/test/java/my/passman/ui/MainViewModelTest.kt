@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import my.passman.data.AppTheme
+import my.passman.data.AutoLockTimeout
 import my.passman.data.SettingsRepository
 import my.passman.data.SyncProvider
 import my.passman.sync.SyncResult
@@ -36,6 +37,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
@@ -45,6 +48,7 @@ class MainViewModelTest {
     private val appTheme = MutableStateFlow(AppTheme.SYSTEM)
     private val dynamicColor = MutableStateFlow(false)
     private val syncProvider = MutableStateFlow(SyncProvider.NONE)
+    private val autoLockTimeout = MutableStateFlow(AutoLockTimeout.DEFAULT)
 
     private val settingsRepository =
         mockk<SettingsRepository> {
@@ -52,6 +56,7 @@ class MainViewModelTest {
             every { appTheme } returns this@MainViewModelTest.appTheme
             every { dynamicColor } returns this@MainViewModelTest.dynamicColor
             every { syncProvider } returns this@MainViewModelTest.syncProvider
+            every { autoLockTimeout } returns this@MainViewModelTest.autoLockTimeout
         }
     private val googleSyncManager = mockk<GoogleSyncManager> { coEvery { sync() } returns SyncResult.UpToDate }
     private val yandexSyncManager = mockk<YandexSyncManager> { coEvery { sync() } returns SyncResult.UpToDate }
@@ -206,6 +211,50 @@ class MainViewModelTest {
 
                 vm.onAppBackgrounded()
                 timeSource += 29.seconds
+                vm.onAppForegrounded()
+
+                assertFalse(vm.isLocked)
+            }
+
+        @Test
+        fun immediately_locksOnAnyReturn() =
+            runTest {
+                autoLockTimeout.value = AutoLockTimeout.IMMEDIATELY
+                val vm = unlockedWithPin()
+
+                vm.onAppBackgrounded()
+                timeSource += 1.milliseconds
+                vm.onAppForegrounded()
+
+                assertTrue(vm.isLocked)
+            }
+
+        @Test
+        fun followsTheChosenTimeout() =
+            runTest {
+                autoLockTimeout.value = AutoLockTimeout.MINUTES_5
+                val vm = unlockedWithPin()
+
+                vm.onAppBackgrounded()
+                timeSource += 4.minutes
+                vm.onAppForegrounded()
+                assertFalse(vm.isLocked)
+
+                vm.onAppBackgrounded()
+                timeSource += 5.minutes
+                vm.onAppForegrounded()
+                assertTrue(vm.isLocked)
+            }
+
+        @Test
+        fun aTimeoutChangedWhileRunning_appliesToTheNextReturn() =
+            runTest {
+                val vm = unlockedWithPin()
+                autoLockTimeout.value = AutoLockTimeout.MINUTES_5
+                advanceUntilIdle()
+
+                vm.onAppBackgrounded()
+                timeSource += 1.minutes
                 vm.onAppForegrounded()
 
                 assertFalse(vm.isLocked)

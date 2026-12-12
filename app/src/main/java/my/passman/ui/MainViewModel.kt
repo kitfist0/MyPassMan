@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import my.passman.data.AppTheme
+import my.passman.data.AutoLockTimeout
 import my.passman.data.SettingsRepository
 import my.passman.data.SyncProvider
 import my.passman.sync.SyncScheduler
@@ -14,7 +15,6 @@ import my.passman.sync.yandex.YandexSyncManager
 import my.passman.ui.screens.pin.PinMode
 import my.passman.util.AppNightMode
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -33,6 +33,7 @@ class MainViewModel @Inject constructor(
     private var isAuthorized = false
     private var isPinEnabled = false
     private var backgroundedAt: TimeMark? = null
+    private var autoLockTimeout = AutoLockTimeout.DEFAULT
 
     /** Shown over [currentScreen] while the vault is locked, so the screen underneath keeps its state. */
     private val _lockScreen = MutableStateFlow<Screen.Pin?>(null)
@@ -65,6 +66,10 @@ class MainViewModel @Inject constructor(
                 }
                 _isLoading.value = false
             }
+        }
+
+        viewModelScope.launch {
+            settingsRepository.autoLockTimeout.collect { autoLockTimeout = it }
         }
 
         viewModelScope.launch {
@@ -108,13 +113,9 @@ class MainViewModel @Inject constructor(
     fun onAppForegrounded() {
         val mark = backgroundedAt ?: return
         backgroundedAt = null
-        if (isPinEnabled && isAuthorized && mark.elapsedNow() >= AUTO_LOCK_TIMEOUT) {
+        if (isPinEnabled && isAuthorized && mark.elapsedNow() >= autoLockTimeout.duration) {
             isAuthorized = false
             _lockScreen.value = Screen.Pin(PinMode.UNLOCK)
         }
-    }
-
-    private companion object {
-        val AUTO_LOCK_TIMEOUT = 30.seconds
     }
 }

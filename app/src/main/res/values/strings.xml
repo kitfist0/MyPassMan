@@ -181,4 +181,10 @@
     <string name="show_passphrase_title">Sync Passphrase</string>
     <string name="show_passphrase_text">Enter it on the other devices you sync. Don\'t share it: with it and access to your cloud account, anyone can read your backup.</string>
     <string name="sync_passphrase_not_stored">The sync passphrase is not stored on this device</string>
+    <string name="settings_auto_lock">Auto-Lock</string>
+    <string name="select_auto_lock">Lock After Leaving the App</string>
+    <string name="auto_lock_immediately">Immediately</string>
+    <string name="auto_lock_30_seconds">30 seconds</string>
+    <string name="auto_lock_1_minute">1 minute</string>
+    <string name="auto_lock_5_minutes">5 minutes</string>
 </resources>

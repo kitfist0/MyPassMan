@@ -1,6 +1,7 @@
 package my.passman.ui.screens.settings
 
 import my.passman.data.AppTheme
+import my.passman.data.AutoLockTimeout
 import my.passman.data.SortOrder
 import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
@@ -11,9 +12,11 @@ data class SettingsScreenState(
     val isDynamicColorEnabled: Boolean = false,
     val isPinEnabled: Boolean = false,
     val isFingerprintEnabled: Boolean = false,
+    val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.DEFAULT,
     val showPinHint: Boolean = false,
     val showSortDialog: Boolean = false,
     val showThemeDialog: Boolean = false,
+    val showAutoLockDialog: Boolean = false,
     val showAboutDialog: Boolean = false,
     val showBackupPasswordDialog: Boolean = false,
     val showDisablePinDialog: Boolean = false,

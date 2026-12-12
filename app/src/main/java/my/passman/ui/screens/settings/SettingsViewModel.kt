@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import my.passman.R
 import my.passman.data.AppTheme
+import my.passman.data.AutoLockTimeout
 import my.passman.data.RecordRepository
 import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
@@ -63,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     private data class PinSettings(
         val isPinEnabled: Boolean,
         val isFingerprintEnabled: Boolean,
+        val autoLockTimeout: AutoLockTimeout,
         val hasShownPinHint: Boolean,
         val hasRecords: Boolean,
     )
@@ -85,11 +87,12 @@ class SettingsViewModel @Inject constructor(
         combine(
             settingsRepository.pinHash,
             settingsRepository.fingerprintEnabled,
+            settingsRepository.autoLockTimeout,
             settingsRepository.hasShownPinHint,
             // Only decides whether to suggest a PIN; the record list reports database errors.
             recordRepository.hasRecords().map { it.getOrDefault(false) },
-        ) { pinHash, fingerprintEnabled, hasShownPinHint, hasRecords ->
-            PinSettings(pinHash != null, fingerprintEnabled, hasShownPinHint, hasRecords)
+        ) { pinHash, fingerprintEnabled, autoLockTimeout, hasShownPinHint, hasRecords ->
+            PinSettings(pinHash != null, fingerprintEnabled, autoLockTimeout, hasShownPinHint, hasRecords)
         }
 
     val uiState: StateFlow<SettingsScreenState> =
@@ -106,9 +109,11 @@ class SettingsViewModel @Inject constructor(
                 isDynamicColorEnabled = appearance.isDynamicColorEnabled,
                 isPinEnabled = pin.isPinEnabled,
                 isFingerprintEnabled = pin.isFingerprintEnabled,
+                autoLockTimeout = pin.autoLockTimeout,
                 showPinHint = !pin.isPinEnabled && !pin.hasShownPinHint && pin.hasRecords,
                 showSortDialog = dialogState.showSortDialog,
                 showThemeDialog = dialogState.showThemeDialog,
+                showAutoLockDialog = dialogState.showAutoLockDialog,
                 showAboutDialog = dialogState.showAboutDialog,
                 showBackupPasswordDialog = dialogState.showBackupPasswordDialog,
                 showDisablePinDialog = dialogState.showDisablePinDialog,
@@ -127,6 +132,7 @@ class SettingsViewModel @Inject constructor(
     private data class DialogState(
         val showSortDialog: Boolean = false,
         val showThemeDialog: Boolean = false,
+        val showAutoLockDialog: Boolean = false,
         val showAboutDialog: Boolean = false,
         val showBackupPasswordDialog: Boolean = false,
         val showDisablePinDialog: Boolean = false,
@@ -285,6 +291,21 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setAppTheme(theme)
         }
+    }
+
+    fun onAutoLockTimeoutChange(timeout: AutoLockTimeout) {
+        _dialogState.update { it.copy(showAutoLockDialog = false) }
+        viewModelScope.launch {
+            settingsRepository.setAutoLockTimeout(timeout)
+        }
+    }
+
+    fun showAutoLockDialog() {
+        _dialogState.update { it.copy(showAutoLockDialog = true) }
+    }
+
+    fun dismissAutoLockDialog() {
+        _dialogState.update { it.copy(showAutoLockDialog = false) }
     }
 
     fun showSortDialog() {

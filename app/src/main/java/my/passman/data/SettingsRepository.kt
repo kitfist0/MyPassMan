@@ -46,6 +46,14 @@ class SettingsRepository @Inject constructor(
         dataStore.data
             .map { preferences -> preferences[PIN_LENGTH] ?: 4 }
 
+    val autoLockTimeout: Flow<AutoLockTimeout> =
+        dataStore.data
+            .map { preferences ->
+                preferences[AUTO_LOCK_TIMEOUT]?.let { name ->
+                    runCatching { AutoLockTimeout.valueOf(name) }.getOrNull()
+                } ?: AutoLockTimeout.DEFAULT
+            }
+
     val fingerprintEnabled: Flow<Boolean> =
         dataStore.data
             .map { preferences -> preferences[FINGERPRINT_ENABLED] ?: false }
@@ -202,6 +210,12 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    suspend fun setAutoLockTimeout(timeout: AutoLockTimeout) {
+        dataStore.edit { preferences ->
+            preferences[AUTO_LOCK_TIMEOUT] = timeout.name
+        }
+    }
+
     suspend fun setDynamicColor(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[DYNAMIC_COLOR] = enabled
@@ -260,6 +274,7 @@ class SettingsRepository @Inject constructor(
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val PIN_LENGTH = intPreferencesKey("pin_length")
         val FINGERPRINT_ENABLED = booleanPreferencesKey("fingerprint_enabled")
+        val AUTO_LOCK_TIMEOUT = stringPreferencesKey("auto_lock_timeout")
         val HAS_SHOWN_LONG_PRESS_HINT = booleanPreferencesKey("has_shown_long_press_hint")
         val HAS_SHOWN_PIN_HINT = booleanPreferencesKey("has_shown_pin_hint")
         val SYNC_PROVIDER = stringPreferencesKey("sync_provider")

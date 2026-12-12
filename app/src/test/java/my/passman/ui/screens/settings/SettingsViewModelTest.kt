@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import my.passman.R
 import my.passman.data.AppTheme
+import my.passman.data.AutoLockTimeout
 import my.passman.data.RecordRepository
 import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
@@ -50,6 +51,7 @@ class SettingsViewModelTest {
     private val dynamicColor = MutableStateFlow(false)
     private val pinHash = MutableStateFlow<String?>(null)
     private val fingerprintEnabled = MutableStateFlow(false)
+    private val autoLockTimeout = MutableStateFlow(AutoLockTimeout.DEFAULT)
     private val hasShownPinHint = MutableStateFlow(false)
     private val hasRecords = MutableStateFlow(true)
     private val syncProvider = MutableStateFlow(SyncProvider.NONE)
@@ -64,6 +66,7 @@ class SettingsViewModelTest {
             every { dynamicColor } returns this@SettingsViewModelTest.dynamicColor
             every { pinHash } returns this@SettingsViewModelTest.pinHash
             every { fingerprintEnabled } returns this@SettingsViewModelTest.fingerprintEnabled
+            every { autoLockTimeout } returns this@SettingsViewModelTest.autoLockTimeout
             every { hasShownPinHint } returns this@SettingsViewModelTest.hasShownPinHint
             every { syncProvider } returns this@SettingsViewModelTest.syncProvider
             every { syncAccountEmail } returns this@SettingsViewModelTest.syncAccountEmail
@@ -130,6 +133,7 @@ class SettingsViewModelTest {
             dynamicColor.value = true
             pinHash.value = "hash"
             fingerprintEnabled.value = true
+            autoLockTimeout.value = AutoLockTimeout.MINUTE_1
             syncProvider.value = SyncProvider.YANDEX_DISK
             syncAccountEmail.value = "user@yandex.ru"
             lastSyncedAt.value = 42
@@ -141,6 +145,7 @@ class SettingsViewModelTest {
                 assertTrue(isDynamicColorEnabled)
                 assertTrue(isPinEnabled)
                 assertTrue(isFingerprintEnabled)
+                assertEquals(AutoLockTimeout.MINUTE_1, autoLockTimeout)
                 assertEquals(SyncProvider.YANDEX_DISK, syncProvider)
                 assertEquals("user@yandex.ru", syncAccountEmail)
                 assertEquals(42L, lastSyncedAt)
@@ -165,6 +170,7 @@ class SettingsViewModelTest {
             vm.onThemeChange(AppTheme.LIGHT)
             vm.setDynamicColor(true)
             vm.setFingerprintEnabled(true)
+            vm.onAutoLockTimeoutChange(AutoLockTimeout.IMMEDIATELY)
             vm.dismissPinHint()
             advanceUntilIdle()
 
@@ -173,8 +179,22 @@ class SettingsViewModelTest {
                 settingsRepository.setAppTheme(AppTheme.LIGHT)
                 settingsRepository.setDynamicColor(true)
                 settingsRepository.setFingerprintEnabled(true)
+                settingsRepository.setAutoLockTimeout(AutoLockTimeout.IMMEDIATELY)
                 settingsRepository.setHasShownPinHint()
             }
+        }
+
+    @Test
+    fun choosingAutoLockTimeout_closesItsDialog() =
+        runTest {
+            val vm = viewModel()
+            vm.showAutoLockDialog()
+
+            vm.onAutoLockTimeoutChange(AutoLockTimeout.MINUTES_5)
+            advanceUntilIdle()
+
+            assertFalse(vm.state.showAutoLockDialog)
+            coVerify { settingsRepository.setAutoLockTimeout(AutoLockTimeout.MINUTES_5) }
         }
 
     @Test
@@ -185,6 +205,7 @@ class SettingsViewModelTest {
                 listOf(
                     Triple(vm::showSortDialog, vm::dismissSortDialog, SettingsScreenState::showSortDialog),
                     Triple(vm::showThemeDialog, vm::dismissThemeDialog, SettingsScreenState::showThemeDialog),
+                    Triple(vm::showAutoLockDialog, vm::dismissAutoLockDialog, SettingsScreenState::showAutoLockDialog),
                     Triple(vm::showAboutDialog, vm::dismissAboutDialog, SettingsScreenState::showAboutDialog),
                     Triple(vm::showDisablePinDialog, vm::dismissDisablePinDialog, SettingsScreenState::showDisablePinDialog),
                 )

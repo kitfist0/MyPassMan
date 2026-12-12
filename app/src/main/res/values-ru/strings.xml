@@ -181,4 +181,10 @@
     <string name="show_passphrase_title">Пароль синхронизации</string>
     <string name="show_passphrase_text">Введите его на других устройствах, которые синхронизируете. Никому его не сообщайте: с ним и доступом к вашему облачному аккаунту можно прочитать резервную копию.</string>
     <string name="sync_passphrase_not_stored">Пароль синхронизации не сохранён на этом устройстве</string>
+    <string name="settings_auto_lock">Автоблокировка</string>
+    <string name="select_auto_lock">Блокировать после выхода</string>
+    <string name="auto_lock_immediately">Сразу</string>
+    <string name="auto_lock_30_seconds">30 секунд</string>
+    <string name="auto_lock_1_minute">1 минута</string>
+    <string name="auto_lock_5_minutes">5 минут</string>
 </resources>
