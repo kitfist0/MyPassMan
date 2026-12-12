@@ -187,4 +187,5 @@
     <string name="auto_lock_30_seconds">30 seconds</string>
     <string name="auto_lock_1_minute">1 minute</string>
     <string name="auto_lock_5_minutes">5 minutes</string>
+    <string name="no_record_open">Select a record or add a new one</string>
 </resources>

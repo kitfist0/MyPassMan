@@ -51,6 +51,8 @@ fun RecordListScreen(
     viewModel: RecordListViewModel,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    /** The record open next to the list, highlighted; null when the record would cover the list. */
+    selectedRecordId: Long?,
     onAddRecord: () -> Unit,
     onEditRecord: (Long) -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -244,6 +246,7 @@ fun RecordListScreen(
                             tag = item.tag,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
+                            isSelected = item.record.id == selectedRecordId,
                             onClick = { onEditRecord(item.record.id) },
                         )
                     }
@@ -363,6 +366,7 @@ fun RecordCard(
     tag: Tag?,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    isSelected: Boolean = false,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -373,7 +377,11 @@ fun RecordCard(
         modifier = Modifier.fillMaxWidth(),
         // Close to the background, unlike the default surfaceContainerHighest, and two steps away
         // from the surfaceContainerHigh toolbar pill so the two never blend.
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors =
+            CardDefaults.cardColors(
+                containerColor =
+                    if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
     ) {
         Box(
             modifier =

@@ -41,10 +41,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
-import my.passman.ui.screens.edit.EditRecordScreen
-import my.passman.ui.screens.edit.EditRecordViewModel
-import my.passman.ui.screens.list.RecordListScreen
-import my.passman.ui.screens.list.RecordListViewModel
 import my.passman.ui.screens.pin.PinMode
 import my.passman.ui.screens.pin.PinScreen
 import my.passman.ui.screens.pin.PinViewModel
@@ -190,50 +186,21 @@ class MainActivity : FragmentActivity() {
                             ) {
                                 AnimatedContent(
                                     targetState = currentScreen,
+                                    // The list and an open record are one destination: they move
+                                    // between their panes themselves.
+                                    contentKey = { screen -> if (screen is Screen.Edit) Screen.List else screen },
                                     transitionSpec = {
-                                        if (targetState is Screen.Edit) {
-                                            (slideInHorizontally { it } + fadeIn())
-                                                .togetherWith(slideOutHorizontally { -it } + fadeOut())
-                                        } else {
-                                            (slideInHorizontally { -it } + fadeIn())
-                                                .togetherWith(slideOutHorizontally { it } + fadeOut())
-                                        }
+                                        (slideInHorizontally { -it } + fadeIn())
+                                            .togetherWith(slideOutHorizontally { it } + fadeOut())
                                     },
                                     label = "ScreenTransition",
                                 ) { targetScreen ->
-                                    val animatedVisibilityScope = this
-                                    val sharedTransitionScope = this@SharedTransitionLayout
-
                                     when (targetScreen) {
-                                        is Screen.List -> {
-                                            val recordListViewModel: RecordListViewModel = hiltViewModel()
-                                            RecordListScreen(
-                                                viewModel = recordListViewModel,
-                                                sharedTransitionScope = sharedTransitionScope,
-                                                animatedVisibilityScope = animatedVisibilityScope,
-                                                onAddRecord = { viewModel.navigateTo(Screen.Edit(null)) },
-                                                onEditRecord = { id ->
-                                                    viewModel.navigateTo(Screen.Edit(id))
-                                                },
+                                        is Screen.List, is Screen.Edit -> {
+                                            RecordsListDetail(
+                                                openRecord = targetScreen as? Screen.Edit,
+                                                onNavigate = viewModel::navigateTo,
                                                 onNavigateToSettings = { viewModel.navigateTo(Screen.Settings) },
-                                            )
-                                        }
-
-                                        is Screen.Edit -> {
-                                            val editRecordViewModel: EditRecordViewModel =
-                                                hiltViewModel(
-                                                    key = "edit-${targetScreen.recordId}-${targetScreen.sessionKey}",
-                                                    creationCallback = { factory: EditRecordViewModel.Factory ->
-                                                        factory.create(targetScreen.recordId)
-                                                    },
-                                                )
-                                            EditRecordScreen(
-                                                viewModel = editRecordViewModel,
-                                                sharedTransitionScope = sharedTransitionScope,
-                                                animatedVisibilityScope = animatedVisibilityScope,
-                                                onSave = { viewModel.navigateTo(Screen.List) },
-                                                onDelete = { viewModel.navigateTo(Screen.List) },
-                                                onCancel = { viewModel.navigateTo(Screen.List) },
                                             )
                                         }
 
