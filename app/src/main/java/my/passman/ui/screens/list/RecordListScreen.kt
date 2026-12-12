@@ -247,7 +247,12 @@ fun RecordListScreen(
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             isSelected = item.record.id == selectedRecordId,
-                            onClick = { onEditRecord(item.record.id) },
+                            onClick = {
+                                // Next to the list, the search field stays on screen: without this
+                                // its keyboard would cover the record that just opened.
+                                focusManager.clearFocus()
+                                onEditRecord(item.record.id)
+                            },
                         )
                     }
                 }
@@ -308,7 +313,10 @@ fun RecordListScreen(
                         }
                     }
                     FloatingActionButton(
-                        onClick = onAddRecord,
+                        onClick = {
+                            focusManager.clearFocus()
+                            onAddRecord()
+                        },
                     ) {
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_description))
                     }
