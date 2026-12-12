@@ -12,4 +12,5 @@ data class RecordListScreenState(
     val availableTags: List<Tag> = emptyList(),
     val selectedTagUuid: String? = null,
     val showLongPressHint: Boolean = false,
+    val showServiceIcons: Boolean = true,
 )

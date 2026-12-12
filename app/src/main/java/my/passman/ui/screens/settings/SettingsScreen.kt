@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
@@ -484,6 +485,18 @@ private fun GeneralSettingsCard(
             if (themeLabel != null) {
                 ThemeListItem(viewModel = viewModel, themeLabel = themeLabel)
             }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_service_icons)) },
+                supportingContent = { Text(stringResource(R.string.settings_service_icons_hint)) },
+                leadingContent = { SettingsIcon(Icons.Outlined.Image) },
+                trailingContent = {
+                    Switch(
+                        checked = state.showServiceIcons,
+                        onCheckedChange = viewModel::setShowServiceIcons,
+                    )
+                },
+                modifier = Modifier.clickable { viewModel.setShowServiceIcons(!state.showServiceIcons) },
+            )
             val onPinToggle: (Boolean) -> Unit = { checked ->
                 if (checked) {
                     onSetupNewPin()

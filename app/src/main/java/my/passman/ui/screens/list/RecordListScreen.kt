@@ -41,6 +41,7 @@ import my.passman.data.Record
 import my.passman.data.Tag
 import my.passman.data.TagColor
 import my.passman.ui.components.HintBanner
+import my.passman.ui.components.ServiceIcon
 import my.passman.ui.components.TagColorDot
 import my.passman.ui.theme.scheme
 import my.passman.util.ClipboardUtils
@@ -247,6 +248,12 @@ fun RecordListScreen(
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             isSelected = item.record.id == selectedRecordId,
+                            serviceIcon = {
+                                ServiceIcon(
+                                    name = item.record.name,
+                                    showIcon = state.showServiceIcons,
+                                )
+                            },
                             onClick = {
                                 // Next to the list, the search field stays on screen: without this
                                 // its keyboard would cover the record that just opened.
@@ -375,6 +382,7 @@ fun RecordCard(
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     isSelected: Boolean = false,
+    serviceIcon: @Composable () -> Unit,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -408,86 +416,110 @@ fun RecordCard(
                     ).padding(16.dp)
                     .fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                with(sharedTransitionScope) {
-                    Text(
-                        text = record.name,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(0.7f)
-                                .sharedElement(
-                                    rememberSharedContentState(key = "name-${record.id}"),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                ),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (record.login.isNotBlank()) {
-                        Text(
-                            text = record.login,
-                            modifier =
-                                Modifier.sharedElement(
-                                    rememberSharedContentState(key = "login-${record.id}"),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "*".repeat(record.secret.length),
-                        modifier =
-                            Modifier.sharedElement(
-                                rememberSharedContentState(key = "secret-${record.id}"),
-                                animatedVisibilityScope = animatedVisibilityScope,
-                            ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                serviceIcon()
+                Spacer(modifier = Modifier.width(16.dp))
+                RecordCardText(record, sharedTransitionScope, animatedVisibilityScope)
+                if (tag != null) {
+                    // In the row rather than over the text, so a long login stops short of it.
+                    Spacer(modifier = Modifier.width(8.dp))
+                    RecordTagChip(tag = tag, onClick = onClick, modifier = Modifier.offset(y = (-8).dp))
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                with(sharedTransitionScope) {
-                    Text(
-                        text = record.comment,
-                        modifier =
-                            Modifier.sharedElement(
-                                rememberSharedContentState(key = "comment-${record.id}"),
-                                animatedVisibilityScope = animatedVisibilityScope,
-                            ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            if (tag != null) {
-                val tagColors = tag.color.scheme()
-                SuggestionChip(
-                    onClick = onClick,
-                    label = {
-                        Text(
-                            text = tag.name,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    },
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    colors =
-                        SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = tagColors.container,
-                            labelColor = tagColors.content,
-                        ),
-                    // A colored fill is its own outline; only the uncolored chip keeps the border.
-                    border = if (tag.color == TagColor.DEFAULT) SuggestionChipDefaults.suggestionChipBorder(true) else null,
-                )
             }
         }
     }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun RowScope.RecordCardText(
+    record: Record,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+) {
+    Column(modifier = Modifier.weight(1f)) {
+        with(sharedTransitionScope) {
+            Text(
+                text = record.name,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .sharedElement(
+                            rememberSharedContentState(key = "name-${record.id}"),
+                            animatedVisibilityScope = animatedVisibilityScope,
+                        ),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (record.login.isNotBlank()) {
+                Text(
+                    text = record.login,
+                    modifier =
+                        Modifier.sharedElement(
+                            rememberSharedContentState(key = "login-${record.id}"),
+                            animatedVisibilityScope = animatedVisibilityScope,
+                        ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "*".repeat(record.secret.length),
+                modifier =
+                    Modifier.sharedElement(
+                        rememberSharedContentState(key = "secret-${record.id}"),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                    ),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        with(sharedTransitionScope) {
+            Text(
+                text = record.comment,
+                modifier =
+                    Modifier.sharedElement(
+                        rememberSharedContentState(key = "comment-${record.id}"),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                    ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordTagChip(
+    tag: Tag,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val tagColors = tag.color.scheme()
+    SuggestionChip(
+        onClick = onClick,
+        label = {
+            Text(
+                text = tag.name,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        },
+        modifier = modifier,
+        colors =
+            SuggestionChipDefaults.suggestionChipColors(
+                containerColor = tagColors.container,
+                labelColor = tagColors.content,
+            ),
+        // A colored fill is its own outline; only the uncolored chip keeps the border.
+        border = if (tag.color == TagColor.DEFAULT) SuggestionChipDefaults.suggestionChipBorder(true) else null,
+    )
 }

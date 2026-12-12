@@ -72,6 +72,7 @@ class RecordListViewModel @Inject constructor(
         val availableTags: List<Tag>,
         val selectedTagUuid: String?,
         val hasShownLongPressHint: Boolean,
+        val showServiceIcons: Boolean,
     )
 
     private val listExtras: Flow<ListExtras> =
@@ -79,8 +80,9 @@ class RecordListViewModel @Inject constructor(
             allTags,
             _selectedTagUuid,
             settingsRepository.hasShownLongPressHint,
-        ) { tags, selectedTagUuid, hasShownLongPressHint ->
-            ListExtras(tags, selectedTagUuid, hasShownLongPressHint)
+            settingsRepository.showServiceIcons,
+        ) { tags, selectedTagUuid, hasShownLongPressHint, showServiceIcons ->
+            ListExtras(tags, selectedTagUuid, hasShownLongPressHint, showServiceIcons)
         }
 
     val uiState: StateFlow<RecordListScreenState> =
@@ -100,6 +102,7 @@ class RecordListViewModel @Inject constructor(
                 availableTags = extras.availableTags,
                 selectedTagUuid = extras.selectedTagUuid,
                 showLongPressHint = recordsList?.isNotEmpty() == true && !extras.hasShownLongPressHint,
+                showServiceIcons = extras.showServiceIcons,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), RecordListScreenState())
 

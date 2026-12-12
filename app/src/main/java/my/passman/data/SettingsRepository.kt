@@ -38,6 +38,11 @@ class SettingsRepository @Inject constructor(
         dataStore.data
             .map { preferences -> preferences[DYNAMIC_COLOR] ?: false }
 
+    /** Icons of the records' services, downloaded by domain (see DuckDuckGoFaviconSource). */
+    val showServiceIcons: Flow<Boolean> =
+        dataStore.data
+            .map { preferences -> preferences[SHOW_SERVICE_ICONS] ?: true }
+
     val pinHash: Flow<String?> =
         dataStore.data
             .map { preferences -> preferences[PIN_HASH] }
@@ -216,6 +221,12 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    suspend fun setShowServiceIcons(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[SHOW_SERVICE_ICONS] = enabled
+        }
+    }
+
     suspend fun setDynamicColor(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[DYNAMIC_COLOR] = enabled
@@ -271,6 +282,7 @@ class SettingsRepository @Inject constructor(
         val SORT_ORDER = stringPreferencesKey("sort_order")
         val APP_THEME = stringPreferencesKey("app_theme")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val SHOW_SERVICE_ICONS = booleanPreferencesKey("show_service_icons")
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val PIN_LENGTH = intPreferencesKey("pin_length")
         val FINGERPRINT_ENABLED = booleanPreferencesKey("fingerprint_enabled")

@@ -49,6 +49,7 @@ class RecordListViewModelTest {
     private val sortOrder = MutableStateFlow(SortOrder.BY_NAME)
     private val pinHash = MutableStateFlow<String?>(null)
     private val hasShownLongPressHint = MutableStateFlow(false)
+    private val showServiceIcons = MutableStateFlow(true)
 
     private val recordRepository =
         mockk<RecordRepository> {
@@ -67,6 +68,7 @@ class RecordListViewModelTest {
             every { sortOrder } returns this@RecordListViewModelTest.sortOrder
             every { pinHash } returns this@RecordListViewModelTest.pinHash
             every { hasShownLongPressHint } returns this@RecordListViewModelTest.hasShownLongPressHint
+            every { showServiceIcons } returns this@RecordListViewModelTest.showServiceIcons
         }
     private val eventBus = AppEventBus()
 
@@ -375,4 +377,16 @@ class RecordListViewModelTest {
             tag = tag,
         )
     }
+
+    @Test
+    fun showServiceIcons_followsTheSetting() =
+        runTest {
+            val vm = viewModel()
+            assertTrue(vm.uiState.value.showServiceIcons)
+
+            showServiceIcons.value = false
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.showServiceIcons)
+        }
 }
