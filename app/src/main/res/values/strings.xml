@@ -189,6 +189,4 @@
     <string name="auto_lock_1_minute">1 minute</string>
     <string name="auto_lock_5_minutes">5 minutes</string>
     <string name="no_record_open">Select a record or add a new one</string>
-    <string name="settings_service_icons">Service Icons</string>
-    <string name="settings_service_icons_hint">Downloaded from DuckDuckGo by the record\'s site or name. Only the domain is sent.</string>
 </resources>

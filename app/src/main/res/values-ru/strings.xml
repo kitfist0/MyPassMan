@@ -189,6 +189,4 @@
     <string name="auto_lock_1_minute">1 минута</string>
     <string name="auto_lock_5_minutes">5 минут</string>
     <string name="no_record_open">Выберите запись или добавьте новую</string>
-    <string name="settings_service_icons">Иконки сервисов</string>
-    <string name="settings_service_icons_hint">Загружаются из DuckDuckGo по сайту или названию записи. Отправляется только домен.</string>
 </resources>

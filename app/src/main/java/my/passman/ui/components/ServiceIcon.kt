@@ -22,17 +22,16 @@ import coil3.compose.AsyncImage
 import my.passman.favicon.ServiceDomains
 
 /**
- * The service's icon, or the first letter of [name] until there is one (no known domain, icons
- * turned off, offline, no icon for the site).
+ * The service's icon, or the first letter of [name] until there is one (no known domain,
+ * offline, no icon for the site).
  */
 @Composable
 fun ServiceIcon(
     name: String,
     website: String,
-    showIcon: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val domain = if (showIcon) ServiceDomains.of(name, website) else null
+    val domain = ServiceDomains.of(name, website)
     var isLoaded by remember(domain) { mutableStateOf(false) }
     Box(modifier = modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
         if (!isLoaded) LetterIcon(name)

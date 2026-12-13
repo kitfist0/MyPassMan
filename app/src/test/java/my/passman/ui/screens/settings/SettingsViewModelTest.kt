@@ -1,13 +1,9 @@
 package my.passman.ui.screens.settings
 
-import coil3.ImageLoader
-import coil3.disk.DiskCache
-import coil3.memory.MemoryCache
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -53,7 +49,6 @@ class SettingsViewModelTest {
     private val sortOrder = MutableStateFlow(SortOrder.BY_NAME)
     private val appTheme = MutableStateFlow(AppTheme.SYSTEM)
     private val dynamicColor = MutableStateFlow(false)
-    private val showServiceIcons = MutableStateFlow(true)
     private val pinHash = MutableStateFlow<String?>(null)
     private val fingerprintEnabled = MutableStateFlow(false)
     private val autoLockTimeout = MutableStateFlow(AutoLockTimeout.DEFAULT)
@@ -69,7 +64,6 @@ class SettingsViewModelTest {
             every { sortOrder } returns this@SettingsViewModelTest.sortOrder
             every { appTheme } returns this@SettingsViewModelTest.appTheme
             every { dynamicColor } returns this@SettingsViewModelTest.dynamicColor
-            every { showServiceIcons } returns this@SettingsViewModelTest.showServiceIcons
             every { pinHash } returns this@SettingsViewModelTest.pinHash
             every { fingerprintEnabled } returns this@SettingsViewModelTest.fingerprintEnabled
             every { autoLockTimeout } returns this@SettingsViewModelTest.autoLockTimeout
@@ -92,13 +86,6 @@ class SettingsViewModelTest {
     private val backupManager = mockk<BackupManager>(relaxUnitFun = true)
     private val biometricAvailability = mockk<BiometricAvailability> { every { isAvailable() } returns true }
     private val eventBus = AppEventBus()
-    private val memoryCache = mockk<MemoryCache>(relaxUnitFun = true)
-    private val diskCache = mockk<DiskCache>(relaxUnitFun = true)
-    private val imageLoader =
-        mockk<ImageLoader> {
-            every { memoryCache } returns this@SettingsViewModelTest.memoryCache
-            every { diskCache } returns this@SettingsViewModelTest.diskCache
-        }
 
     @BeforeEach
     fun setUp() {
@@ -118,7 +105,6 @@ class SettingsViewModelTest {
                 backupManager,
                 biometricAvailability,
                 eventBus,
-                imageLoader,
                 recordRepository,
             )
         backgroundScope.launch { vm.uiState.collect {} }
@@ -145,7 +131,6 @@ class SettingsViewModelTest {
             sortOrder.value = SortOrder.BY_MODIFIED
             appTheme.value = AppTheme.DARK
             dynamicColor.value = true
-            showServiceIcons.value = false
             pinHash.value = "hash"
             fingerprintEnabled.value = true
             autoLockTimeout.value = AutoLockTimeout.MINUTE_1
@@ -158,7 +143,6 @@ class SettingsViewModelTest {
                 assertEquals(SortOrder.BY_MODIFIED, sortOrder)
                 assertEquals(AppTheme.DARK, theme)
                 assertTrue(isDynamicColorEnabled)
-                assertFalse(showServiceIcons)
                 assertTrue(isPinEnabled)
                 assertTrue(isFingerprintEnabled)
                 assertEquals(AutoLockTimeout.MINUTE_1, autoLockTimeout)
@@ -211,36 +195,6 @@ class SettingsViewModelTest {
 
             assertFalse(vm.state.showAutoLockDialog)
             coVerify { settingsRepository.setAutoLockTimeout(AutoLockTimeout.MINUTES_5) }
-        }
-
-    @Test
-    fun turningServiceIconsOff_deletesTheDownloadedOnes() =
-        runTest {
-            val vm = viewModel()
-
-            vm.setShowServiceIcons(false)
-            advanceUntilIdle()
-
-            coVerify { settingsRepository.setShowServiceIcons(false) }
-            verify {
-                memoryCache.clear()
-                diskCache.clear()
-            }
-        }
-
-    @Test
-    fun turningServiceIconsOn_keepsTheCache() =
-        runTest {
-            val vm = viewModel()
-
-            vm.setShowServiceIcons(true)
-            advanceUntilIdle()
-
-            coVerify { settingsRepository.setShowServiceIcons(true) }
-            verify(exactly = 0) {
-                memoryCache.clear()
-                diskCache.clear()
-            }
         }
 
     @Test

@@ -10,7 +10,6 @@ data class SettingsScreenState(
     val sortOrder: SortOrder = SortOrder.BY_NAME,
     val theme: AppTheme = AppTheme.SYSTEM,
     val isDynamicColorEnabled: Boolean = false,
-    val showServiceIcons: Boolean = true,
     val isPinEnabled: Boolean = false,
     val isFingerprintEnabled: Boolean = false,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.DEFAULT,

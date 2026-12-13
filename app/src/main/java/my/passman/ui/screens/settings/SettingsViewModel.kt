@@ -3,7 +3,6 @@ package my.passman.ui.screens.settings
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import coil3.ImageLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -34,7 +33,6 @@ class SettingsViewModel @Inject constructor(
     private val backupManager: BackupManager,
     private val biometricAvailability: BiometricAvailability,
     private val eventBus: AppEventBus,
-    private val imageLoader: ImageLoader,
     recordRepository: RecordRepository,
 ) : ViewModel() {
     private val _dialogState = MutableStateFlow(DialogState())
@@ -61,7 +59,6 @@ class SettingsViewModel @Inject constructor(
     private data class AppearanceSettings(
         val theme: AppTheme,
         val isDynamicColorEnabled: Boolean,
-        val showServiceIcons: Boolean,
     )
 
     private data class PinSettings(
@@ -84,8 +81,7 @@ class SettingsViewModel @Inject constructor(
         combine(
             settingsRepository.appTheme,
             settingsRepository.dynamicColor,
-            settingsRepository.showServiceIcons,
-        ) { theme, dynamicColor, showServiceIcons -> AppearanceSettings(theme, dynamicColor, showServiceIcons) }
+        ) { theme, dynamicColor -> AppearanceSettings(theme, dynamicColor) }
 
     private val pinSettings: Flow<PinSettings> =
         combine(
@@ -111,7 +107,6 @@ class SettingsViewModel @Inject constructor(
                 sortOrder = sortOrder,
                 theme = appearance.theme,
                 isDynamicColorEnabled = appearance.isDynamicColorEnabled,
-                showServiceIcons = appearance.showServiceIcons,
                 isPinEnabled = pin.isPinEnabled,
                 isFingerprintEnabled = pin.isFingerprintEnabled,
                 autoLockTimeout = pin.autoLockTimeout,
@@ -191,17 +186,6 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setDynamicColor(enabled)
-        }
-    }
-
-    fun setShowServiceIcons(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setShowServiceIcons(enabled)
-            // Turned off, nothing downloaded should stay behind either.
-            if (!enabled) {
-                imageLoader.memoryCache?.clear()
-                imageLoader.diskCache?.clear()
-            }
         }
     }
 

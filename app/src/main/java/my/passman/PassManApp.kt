@@ -20,7 +20,7 @@ class PassManApp :
     @Inject
     lateinit var imageLoader: ImageLoader
 
-    /** The one from Hilt, so turning service icons off can clear the same caches the list fills. */
+    /** The one from Hilt, which loads service icons over the app's own OkHttp client. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
 
     override val workManagerConfiguration: Configuration
