@@ -26,7 +26,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
+import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.TagColorDot
+import my.passman.ui.components.dialogWidth
 import my.passman.util.ClipboardUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -65,6 +67,8 @@ fun EditRecordScreen(
     if (state.showExitDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissExitDialog() },
+            properties = DialogWidthProperties,
+            modifier = Modifier.dialogWidth(),
             title = { Text(stringResource(R.string.save_changes_title)) },
             text = { Text(stringResource(R.string.save_changes_text)) },
             confirmButton = {
@@ -91,6 +95,8 @@ fun EditRecordScreen(
     if (state.showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissDeleteDialog() },
+            properties = DialogWidthProperties,
+            modifier = Modifier.dialogWidth(),
             title = { Text(stringResource(R.string.delete_record_title)) },
             text = { Text(stringResource(R.string.delete_record_text)) },
             confirmButton = {

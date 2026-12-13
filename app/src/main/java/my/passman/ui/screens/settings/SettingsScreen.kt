@@ -45,7 +45,9 @@ import my.passman.R
 import my.passman.data.AppTheme
 import my.passman.data.AutoLockTimeout
 import my.passman.data.SortOrder
+import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.HintBanner
+import my.passman.ui.components.dialogWidth
 import my.passman.util.BiometricAuthenticator
 import my.passman.util.PasswordValidator
 
@@ -123,6 +125,7 @@ fun SettingsScreen(
         SettingsDialog(
             title = stringResource(R.string.select_theme),
             onDismissRequest = { viewModel.dismissThemeDialog() },
+            compact = true,
             actions = {
                 TextButton(onClick = { viewModel.dismissThemeDialog() }) {
                     Text(stringResource(R.string.cancel))
@@ -162,6 +165,7 @@ fun SettingsScreen(
         SettingsDialog(
             title = stringResource(R.string.select_auto_lock),
             onDismissRequest = { viewModel.dismissAutoLockDialog() },
+            compact = true,
             actions = {
                 TextButton(onClick = { viewModel.dismissAutoLockDialog() }) {
                     Text(stringResource(R.string.cancel))
@@ -184,6 +188,7 @@ fun SettingsScreen(
         SettingsDialog(
             title = stringResource(R.string.select_sort),
             onDismissRequest = { viewModel.dismissSortDialog() },
+            compact = true,
             actions = {
                 TextButton(onClick = { viewModel.dismissSortDialog() }) {
                     Text(stringResource(R.string.cancel))
@@ -237,7 +242,11 @@ fun SettingsScreen(
         val versionName = packageInfo?.versionName ?: "Unknown"
         val uriHandler = LocalUriHandler.current
 
-        BasicAlertDialog(onDismissRequest = { viewModel.dismissAboutDialog() }) {
+        BasicAlertDialog(
+            onDismissRequest = { viewModel.dismissAboutDialog() },
+            modifier = Modifier.dialogWidth(compact = true),
+            properties = DialogWidthProperties,
+        ) {
             SettingsDialogSurface {
                 Column(modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)) {
                     Row(

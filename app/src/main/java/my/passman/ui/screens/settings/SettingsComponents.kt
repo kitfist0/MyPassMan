@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import my.passman.R
 import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
+import my.passman.ui.components.DialogWidthProperties
+import my.passman.ui.components.dialogWidth
 import my.passman.util.PasswordValidator
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -217,7 +219,8 @@ private fun RequirementItem(
 @Composable
 internal fun SettingsDialogSurface(content: @Composable () -> Unit) {
     Surface(
-        modifier = Modifier.width(280.dp).heightIn(max = 560.dp),
+        // The width comes from the dialog: see dialogWidth.
+        modifier = Modifier.heightIn(max = 560.dp),
         shape = AlertDialogDefaults.shape,
         color = AlertDialogDefaults.containerColor,
         tonalElevation = AlertDialogDefaults.TonalElevation,
@@ -231,9 +234,14 @@ internal fun SettingsDialog(
     title: String,
     onDismissRequest: () -> Unit,
     actions: @Composable () -> Unit,
+    compact: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    BasicAlertDialog(onDismissRequest = onDismissRequest) {
+    BasicAlertDialog(
+        onDismissRequest = onDismissRequest,
+        modifier = Modifier.dialogWidth(compact),
+        properties = DialogWidthProperties,
+    ) {
         SettingsDialogSurface {
             Column(modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)) {
                 Text(

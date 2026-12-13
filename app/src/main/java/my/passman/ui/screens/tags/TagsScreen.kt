@@ -28,6 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.Tag
 import my.passman.data.TagColor
+import my.passman.ui.components.DialogWidthProperties
+import my.passman.ui.components.dialogWidth
 import my.passman.ui.components.readableContentWidth
 import my.passman.ui.theme.scheme
 
@@ -50,6 +52,8 @@ fun TagsScreen(
 
             AlertDialog(
                 onDismissRequest = { viewModel.dismissDialog() },
+                properties = DialogWidthProperties,
+                modifier = Modifier.dialogWidth(),
                 title = { Text(stringResource(R.string.add_tag_title)) },
                 text = {
                     Column {
@@ -91,6 +95,8 @@ fun TagsScreen(
 
             AlertDialog(
                 onDismissRequest = { viewModel.dismissDialog() },
+                properties = DialogWidthProperties,
+                modifier = Modifier.dialogWidth(),
                 title = { Text(stringResource(R.string.edit_tag_title)) },
                 text = {
                     Column {
@@ -133,6 +139,8 @@ fun TagsScreen(
         is TagsDialog.Delete -> {
             AlertDialog(
                 onDismissRequest = { viewModel.dismissDialog() },
+                properties = DialogWidthProperties,
+                modifier = Modifier.dialogWidth(),
                 title = { Text(stringResource(R.string.delete_tag_title)) },
                 text = { Text(stringResource(R.string.delete_tag_text, dialog.tag.name)) },
                 confirmButton = {
