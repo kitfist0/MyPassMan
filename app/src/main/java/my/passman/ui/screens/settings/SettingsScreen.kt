@@ -426,25 +426,35 @@ fun SettingsScreen(
                     )
                 }
             }
-            SyncSummaryCard(
-                syncProvider = state.syncProvider,
-                accountEmail = state.syncAccountEmail,
-                lastSyncedAt = state.lastSyncedAt,
-                problem = state.syncProblem,
-                onClick = onOpenSyncSettings,
-                onProblemClick = onOpenSyncSettings,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
+            // Filled, unlike the cards around it: inset like their icons rather than edge to edge.
+            val syncCard: @Composable () -> Unit = {
+                SyncSummaryCard(
+                    syncProvider = state.syncProvider,
+                    accountEmail = state.syncAccountEmail,
+                    lastSyncedAt = state.lastSyncedAt,
+                    problem = state.syncProblem,
+                    onClick = onOpenSyncSettings,
+                    onProblemClick = onOpenSyncSettings,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
             if (useTwoColumns) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) { generalAndThemeCards() }
-                    BackupSettingsCard(modifier = Modifier.weight(1f), viewModel = viewModel)
+                    // Sync and backup side by side: both are about where the records are kept, and
+                    // the columns come out about the same height.
+                    Column(modifier = Modifier.weight(1f)) {
+                        syncCard()
+                        Spacer(modifier = Modifier.height(16.dp))
+                        BackupSettingsCard(modifier = Modifier.fillMaxWidth(), viewModel = viewModel)
+                    }
                 }
             } else {
+                syncCard()
+                Spacer(modifier = Modifier.height(16.dp))
                 generalAndThemeCards()
                 Spacer(modifier = Modifier.height(16.dp))
                 BackupSettingsCard(modifier = Modifier.fillMaxWidth(), viewModel = viewModel)
