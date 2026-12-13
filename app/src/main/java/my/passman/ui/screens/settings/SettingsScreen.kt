@@ -392,15 +392,18 @@ fun SettingsScreen(
                     // back arrow and their text under the title.
                     .padding(vertical = 16.dp),
         ) {
-            if (state.showPinHint) {
-                HintBanner(
-                    text = stringResource(R.string.pin_hint),
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    onDismiss = { viewModel.dismissPinHint() },
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+            // Points at the PIN switch "below", so it goes in the same column as that switch.
+            val pinHint: @Composable () -> Unit = {
+                if (state.showPinHint) {
+                    HintBanner(
+                        text = stringResource(R.string.pin_hint),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        onDismiss = { viewModel.dismissPinHint() },
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
             // The theme gets a section of its own only when it has more than one item.
             val hasThemeSection = viewModel.isDynamicColorAvailable
@@ -443,7 +446,10 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) { generalAndThemeCards() }
+                    Column(modifier = Modifier.weight(1f)) {
+                        pinHint()
+                        generalAndThemeCards()
+                    }
                     // Sync and backup side by side: both are about where the records are kept, and
                     // the columns come out about the same height.
                     Column(modifier = Modifier.weight(1f)) {
@@ -453,6 +459,7 @@ fun SettingsScreen(
                     }
                 }
             } else {
+                pinHint()
                 syncCard()
                 Spacer(modifier = Modifier.height(16.dp))
                 generalAndThemeCards()
