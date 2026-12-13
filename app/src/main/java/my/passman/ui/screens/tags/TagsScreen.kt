@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.Tag
 import my.passman.data.TagColor
+import my.passman.ui.components.readableContentWidth
 import my.passman.ui.theme.scheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -197,11 +198,14 @@ fun TagsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.tags, key = { it.id }) { tag ->
-                    TagItem(
-                        tag = tag,
-                        onDelete = { viewModel.showDeleteConfirmation(tag) },
-                        onClick = { viewModel.showEditDialog(tag) },
-                    )
+                    // Per item rather than on the list, so the list still scrolls from anywhere.
+                    Box(modifier = Modifier.readableContentWidth()) {
+                        TagItem(
+                            tag = tag,
+                            onDelete = { viewModel.showDeleteConfirmation(tag) },
+                            onClick = { viewModel.showEditDialog(tag) },
+                        )
+                    }
                 }
             }
         }

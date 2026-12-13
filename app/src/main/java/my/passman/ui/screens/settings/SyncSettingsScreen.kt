@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.SyncProvider
+import my.passman.ui.components.readableContentWidth
 import my.passman.ui.screens.pin.PinMode
 import my.passman.ui.screens.pin.PinScreen
 import my.passman.ui.screens.pin.PinViewModel
@@ -310,27 +311,29 @@ fun SyncSettingsScreen(
                             // text's, puts them under the back arrow.
                             .padding(vertical = 12.dp),
                 ) {
-                    if (state.syncProvider == SyncProvider.NONE) {
-                        SyncOffContent(
-                            selectedProvider = state.selectedProvider,
-                            enabled = !state.isWorking && !state.isConnecting,
-                            onSelect = viewModel::selectProvider,
-                        )
-                    } else {
-                        state.syncProblem?.let { problem ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                            ) {
-                                SyncProblemRow(
-                                    problem = problem,
-                                    onClick = { viewModel.onSyncProblemClick() },
-                                    horizontalPadding = 16.dp,
-                                )
+                    Column(modifier = Modifier.readableContentWidth()) {
+                        if (state.syncProvider == SyncProvider.NONE) {
+                            SyncOffContent(
+                                selectedProvider = state.selectedProvider,
+                                enabled = !state.isWorking && !state.isConnecting,
+                                onSelect = viewModel::selectProvider,
+                            )
+                        } else {
+                            state.syncProblem?.let { problem ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                                ) {
+                                    SyncProblemRow(
+                                        problem = problem,
+                                        onClick = { viewModel.onSyncProblemClick() },
+                                        horizontalPadding = 16.dp,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(16.dp))
                             }
-                            Spacer(modifier = Modifier.height(16.dp))
+                            SyncActionsCard(state = state, viewModel = viewModel)
                         }
-                        SyncActionsCard(state = state, viewModel = viewModel)
                     }
                 }
             }
