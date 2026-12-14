@@ -162,6 +162,7 @@ internal fun SyncProblemRow(
                         SyncProblem.INVALID_PASSPHRASE -> R.string.sync_problem_invalid_passphrase
                         SyncProblem.PASSPHRASE_UNAVAILABLE -> R.string.sync_problem_passphrase_unavailable
                         SyncProblem.AUTH_REQUIRED -> R.string.sync_problem_auth_required
+                        SyncProblem.APP_UPDATE_REQUIRED -> R.string.sync_problem_app_update_required
                     },
                 ),
             style = MaterialTheme.typography.bodyMedium,

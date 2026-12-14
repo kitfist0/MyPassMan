@@ -30,6 +30,7 @@ import my.passman.ui.screens.settings.SettingsViewModel.SettingsEvent
 import my.passman.ui.textOf
 import my.passman.util.BackupManager
 import my.passman.util.BiometricAvailability
+import my.passman.util.NewerBackupFormatException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -404,6 +405,17 @@ class SettingsViewModelTest {
                 importWithPassword(vm)
 
                 assertEquals(toast(R.string.import_error_wrong_password), toasts())
+            }
+
+        @Test
+        fun import_backupFromNewerApp_asksToUpdate() =
+            runTest {
+                coEvery { backupManager.importDatabase(any<ByteArray>(), any()) } throws NewerBackupFormatException(2)
+                val vm = viewModel()
+
+                importWithPassword(vm)
+
+                assertEquals(toast(R.string.import_error_newer_app), toasts())
             }
 
         @Test

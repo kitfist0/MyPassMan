@@ -2,8 +2,13 @@ package my.passman.util
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import my.passman.data.Record
 import my.passman.data.RecordDao
 import my.passman.data.Tag
@@ -20,13 +25,24 @@ class BackupManager @Inject constructor(
     private val tagDao: TagDao,
     private val changeTracker: VaultChangeTracker,
 ) {
+    /**
+     * What a backup holds, in both the exported file and the cloud copy. [version] is the format it
+     * was written in ([FORMAT_VERSION] at the time): an app finding a newer one stops rather than
+     * misread it, or merge it and upload a copy without what it did not understand.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
     @Serializable
     data class BackupPayload(
         val records: List<Record>,
         val tags: List<Tag> = emptyList(),
+        // Written even at its default value, so the field is always in the file. Backups made
+        // before the field existed are version 1, which is why the default is 1 and not
+        // FORMAT_VERSION.
+        @EncodeDefault val version: Int = 1,
     )
 
-    suspend fun exportPayload(): BackupPayload = BackupPayload(records = recordDao.getRecordsList(), tags = tagDao.getTagsList())
+    suspend fun exportPayload(): BackupPayload =
+        BackupPayload(records = recordDao.getRecordsList(), tags = tagDao.getTagsList(), version = FORMAT_VERSION)
 
     // Key derivation (Argon2id) is deliberately slow, so keep it off the caller's thread.
     suspend fun encryptPayload(
@@ -44,6 +60,11 @@ class BackupManager @Inject constructor(
     ): BackupPayload =
         withContext(Dispatchers.Default) {
             val json = CryptoUtils.decrypt(encryptedData, password).toString(Charsets.UTF_8)
+            // Read the version on its own first: a newer format may hold fields this app would
+            // reject as unknown, and it should say why it cannot read the backup instead.
+            val versionField = Json.parseToJsonElement(json).jsonObject["version"]
+            val version = versionField?.jsonPrimitive?.intOrNull ?: 1
+            if (version > FORMAT_VERSION) throw NewerBackupFormatException(version)
             Json.decodeFromString(BackupPayload.serializer(), json)
         }
 
@@ -118,4 +139,20 @@ class BackupManager @Inject constructor(
             recordDao.upsertRecords(payload.records)
         }
     }
+
+    companion object {
+        /**
+         * The backup format this app writes, and the newest it reads. Raise it when a change to
+         * [BackupPayload], [Record] or [Tag] would lose data in an app that reads the new format
+         * as the old one: a new field, say. Fields the old format had keep their JSON names
+         * (@SerialName, if the Kotlin name changes) and new ones get defaults, so that older
+         * backups still read.
+         */
+        const val FORMAT_VERSION = 1
+    }
 }
+
+/** The backup was written by a newer version of the app, in a format this one cannot read. */
+class NewerBackupFormatException(
+    val version: Int,
+) : Exception("Backup format $version is newer than this app reads (${BackupManager.FORMAT_VERSION})")

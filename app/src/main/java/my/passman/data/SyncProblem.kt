@@ -10,4 +10,7 @@ enum class SyncProblem {
 
     /** The provider wants the user to sign in or grant access again. */
     AUTH_REQUIRED,
+
+    /** The cloud backup was saved by a newer version of the app: only updating this one helps. */
+    APP_UPDATE_REQUIRED,
 }

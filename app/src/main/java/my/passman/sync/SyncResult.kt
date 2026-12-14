@@ -27,6 +27,10 @@ sealed class SyncResult {
     // match the one it was encrypted with (e.g. it was set up from another device).
     data object InvalidPassphrase : SyncResult()
 
+    // The remote backup was written by a newer version of the app, in a format this one cannot
+    // read: nothing was merged or uploaded, so the backup keeps what this version would drop.
+    data object AppUpdateRequired : SyncResult()
+
     // No cached provider credential — the caller must show its own interactive login
     // (e.g. Yandex Login SDK) before a sync can proceed.
     data object LoginRequired : SyncResult()

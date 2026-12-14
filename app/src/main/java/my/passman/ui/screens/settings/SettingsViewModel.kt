@@ -21,6 +21,7 @@ import my.passman.ui.AppEventBus
 import my.passman.ui.textOf
 import my.passman.util.BackupManager
 import my.passman.util.BiometricAvailability
+import my.passman.util.NewerBackupFormatException
 import my.passman.util.runSuspendCatching
 import java.io.InputStream
 import java.io.OutputStream
@@ -270,10 +271,10 @@ class SettingsViewModel @Inject constructor(
                 onSuccess = { eventBus.send(AppEvent.ShowToast(textOf(R.string.import_success))) },
                 onFailure = { e ->
                     val message =
-                        if (e is BadPaddingException) {
-                            textOf(R.string.import_error_wrong_password)
-                        } else {
-                            textOf(R.string.import_error, e.message.toString())
+                        when (e) {
+                            is BadPaddingException -> textOf(R.string.import_error_wrong_password)
+                            is NewerBackupFormatException -> textOf(R.string.import_error_newer_app)
+                            else -> textOf(R.string.import_error, e.message.toString())
                         }
                     eventBus.send(AppEvent.ShowToast(message))
                 },

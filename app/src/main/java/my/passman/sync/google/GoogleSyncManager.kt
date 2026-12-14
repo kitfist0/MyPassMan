@@ -9,6 +9,7 @@ import my.passman.sync.SyncLock
 import my.passman.sync.SyncResult
 import my.passman.sync.recordSyncOutcome
 import my.passman.util.BackupManager
+import my.passman.util.NewerBackupFormatException
 import my.passman.util.runSuspendCatching
 import javax.crypto.BadPaddingException
 import javax.inject.Inject
@@ -63,7 +64,11 @@ class GoogleSyncManager @Inject constructor(
                     is GoogleDriveAuthResult.Failed -> SyncResult.Failed(authResult.message)
                 }
             }.getOrElse { e ->
-                if (e is BadPaddingException) SyncResult.InvalidPassphrase else SyncResult.Failed(e.message)
+                when (e) {
+                    is BadPaddingException -> SyncResult.InvalidPassphrase
+                    is NewerBackupFormatException -> SyncResult.AppUpdateRequired
+                    else -> SyncResult.Failed(e.message)
+                }
             }
         } finally {
             passphrase.fill('\u0000')

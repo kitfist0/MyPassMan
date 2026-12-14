@@ -386,6 +386,23 @@ class SyncSettingsViewModelTest {
             }
 
         @Test
+        fun backupFromNewerAppDuringSetup_rollsBackSync_andAsksToUpdate() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                coEvery { googleSyncManager.sync() } returns SyncResult.AppUpdateRequired
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                verify { syncScheduler.disablePeriodicSync() }
+                coVerify { settingsRepository.clearSyncState() }
+                assertEquals(toast(R.string.sync_problem_app_update_required), toasts())
+            }
+
+        @Test
         fun noRemoteBackup_asksForNewPassphrase() =
             runTest {
                 coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
@@ -779,6 +796,16 @@ class SyncSettingsViewModelTest {
             }
 
         @Test
+        fun backupFromNewerAppOutsideSetup_keepsSyncEnabled_andAsksToUpdate() =
+            runTest {
+                syncWith(SyncResult.AppUpdateRequired)
+
+                assertEquals(toast(R.string.sync_problem_app_update_required), toasts())
+                verify(exactly = 0) { syncScheduler.disablePeriodicSync() }
+                coVerify(exactly = 0) { settingsRepository.clearSyncState() }
+            }
+
+        @Test
         fun failureOutsideSetup_keepsSyncEnabled() =
             runTest {
                 syncWith(SyncResult.Failed("timeout"))
@@ -933,6 +960,19 @@ class SyncSettingsViewModelTest {
                 advanceUntilIdle()
 
                 assertEquals(listOf(SyncSettingsEvent.RequestDriveConsent(consentIntent)), vm.events.drain())
+            }
+
+        @Test
+        fun appUpdateRequired_syncsAgain() =
+            runTest {
+                syncProblem.value = SyncProblem.APP_UPDATE_REQUIRED
+                coEvery { googleSyncManager.sync() } returns SyncResult.UpToDate
+                val vm = viewModel()
+
+                vm.onSyncProblemClick()
+                advanceUntilIdle()
+
+                coVerify(exactly = 1) { googleSyncManager.sync() }
             }
 
         @Test

@@ -13,6 +13,7 @@ internal suspend fun SettingsRepository.recordSyncOutcome(result: SyncResult) {
         SyncResult.Uploaded, SyncResult.Downloaded, SyncResult.Merged, SyncResult.UpToDate, SyncResult.BackupDeleted ->
             setSyncProblem(null)
         SyncResult.InvalidPassphrase -> setSyncProblem(SyncProblem.INVALID_PASSPHRASE)
+        SyncResult.AppUpdateRequired -> setSyncProblem(SyncProblem.APP_UPDATE_REQUIRED)
         is SyncResult.ConsentRequired, SyncResult.LoginRequired -> setSyncProblem(SyncProblem.AUTH_REQUIRED)
         SyncResult.Disabled, is SyncResult.Failed -> Unit
     }

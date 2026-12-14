@@ -9,6 +9,7 @@ import my.passman.sync.SyncLock
 import my.passman.sync.SyncResult
 import my.passman.sync.recordSyncOutcome
 import my.passman.util.BackupManager
+import my.passman.util.NewerBackupFormatException
 import my.passman.util.runSuspendCatching
 import javax.crypto.BadPaddingException
 import javax.inject.Inject
@@ -53,6 +54,7 @@ class YandexSyncManager @Inject constructor(
             }.getOrElse { e ->
                 when (e) {
                     is BadPaddingException -> SyncResult.InvalidPassphrase
+                    is NewerBackupFormatException -> SyncResult.AppUpdateRequired
                     is YandexUnauthorizedException -> SyncResult.LoginRequired
                     else -> SyncResult.Failed(e.message)
                 }

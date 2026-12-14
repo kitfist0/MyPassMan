@@ -110,6 +110,7 @@
     <string name="import_error">Ошибка импорта: %s</string>
     <string name="vault_error">Ошибка доступа к хранилищу: %s</string>
     <string name="import_error_wrong_password">Ошибка импорта: неверный пароль</string>
+    <string name="import_error_newer_app">Эта резервная копия создана более новой версией приложения. Обновите приложение, чтобы импортировать её.</string>
     <string name="invalid_password">Неверный пароль или повреждённый файл</string>
     <string name="read_file_error">Не удалось прочитать файл: %s</string>
 
@@ -149,6 +150,7 @@
     <string name="sync_problem_invalid_passphrase">Резервная копия в облаке зашифрована другим паролем. Нажмите, чтобы ввести его.</string>
     <string name="sync_problem_passphrase_unavailable">Пароль синхронизации больше не сохранён на этом устройстве. Нажмите, чтобы ввести его снова.</string>
     <string name="sync_problem_auth_required">Доступ к облаку истёк. Нажмите, чтобы войти снова.</string>
+    <string name="sync_problem_app_update_required">Резервная копия в облаке сохранена более новой версией приложения. Обновите приложение, чтобы продолжить синхронизацию.</string>
     <string name="enable">Включить</string>
     <string name="reset_backup_confirm">Удалить и начать заново</string>
     <string name="yandex_sign_in_failed">Ошибка входа в Яндекс</string>

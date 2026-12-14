@@ -16,6 +16,7 @@ import my.passman.data.VaultChangeTracker
 import my.passman.sync.SyncLock
 import my.passman.sync.SyncResult
 import my.passman.util.BackupManager
+import my.passman.util.NewerBackupFormatException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -287,6 +288,21 @@ class YandexSyncManagerTest {
                 assertEquals(SyncResult.InvalidPassphrase, manager.sync())
                 coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
                 coVerify(exactly = 0) { settingsRepository.recordSyncSuccess(any(), any()) }
+                assertPassphraseWiped()
+            }
+
+        @Test
+        fun backupFromNewerApp_reportsAppUpdateRequired_andLeavesItAlone() =
+            runTest {
+                givenRemote(LAST_REMOTE + 1)
+                coEvery { changeTracker.changedAt() } returns LAST_REMOTE + 2
+                coEvery { backupManager.decryptPayload(any(), any()) } throws NewerBackupFormatException(2)
+
+                assertEquals(SyncResult.AppUpdateRequired, manager.sync())
+                coVerify(exactly = 0) { backupManager.mergeVault(any()) }
+                coVerify(exactly = 0) { backupManager.replaceVault(any(), any(), any()) }
+                coVerify(exactly = 0) { settingsRepository.recordSyncSuccess(any(), any()) }
+                coVerify { settingsRepository.setSyncProblem(SyncProblem.APP_UPDATE_REQUIRED) }
                 assertPassphraseWiped()
             }
 

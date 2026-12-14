@@ -246,7 +246,8 @@ class SyncSettingsViewModel @Inject constructor(
     /** Called when the user taps the problem stuck sync shows. */
     fun onSyncProblemClick() {
         when (uiState.value.syncProblem) {
-            SyncProblem.AUTH_REQUIRED -> syncNow()
+            // Tapping tries again: after an update, that is all it takes.
+            SyncProblem.AUTH_REQUIRED, SyncProblem.APP_UPDATE_REQUIRED -> syncNow()
             SyncProblem.INVALID_PASSPHRASE, SyncProblem.PASSPHRASE_UNAVAILABLE -> viewModelScope.launch { repairSync() }
             null -> Unit
         }
@@ -620,6 +621,12 @@ class SyncSettingsViewModel @Inject constructor(
             is SyncResult.Failed -> {
                 abortSyncSetupIfPending()
                 eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_error, result.message.toString())))
+            }
+
+            SyncResult.AppUpdateRequired -> {
+                // Setup does not go on: the backup cannot be synced with until the app is updated.
+                abortSyncSetupIfPending()
+                eventBus.send(AppEvent.ShowToast(textOf(R.string.sync_problem_app_update_required)))
             }
 
             else -> {

@@ -12,6 +12,7 @@ import my.passman.data.TagColor
 import my.passman.data.TagDao
 import my.passman.data.VaultChangeTracker
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -52,6 +53,48 @@ class BackupManagerTest {
 
             assertEquals(payload, backupManager.decryptPayload(encrypted, PASSWORD.toCharArray()))
         }
+
+    @Nested
+    inner class FormatVersion {
+        private fun encryptJson(json: String) = CryptoUtils.encrypt(json.toByteArray(Charsets.UTF_8), PASSWORD.toCharArray())
+
+        @Test
+        fun export_writesTheFormatVersion() =
+            runTest {
+                val encrypted = backupManager.encryptPayload(backupManager.exportPayload(), PASSWORD.toCharArray())
+                val json = CryptoUtils.decrypt(encrypted, PASSWORD.toCharArray()).toString(Charsets.UTF_8)
+
+                assertTrue(json.contains("\"version\":${BackupManager.FORMAT_VERSION}"), json)
+            }
+
+        @Test
+        fun backupWithoutAVersion_readsAsVersion1() =
+            runTest {
+                val decoded = backupManager.decryptPayload(encryptJson("""{"records":[],"tags":[]}"""), PASSWORD.toCharArray())
+
+                assertEquals(1, decoded.version)
+            }
+
+        @Test
+        fun newerBackup_isRefused_evenWithFieldsThisAppDoesNotKnow() =
+            runTest {
+                val newer = encryptJson("""{"records":[],"tags":[],"version":${BackupManager.FORMAT_VERSION + 1},"vaults":[]}""")
+
+                val e = assertThrows<NewerBackupFormatException> { backupManager.decryptPayload(newer, PASSWORD.toCharArray()) }
+                assertEquals(BackupManager.FORMAT_VERSION + 1, e.version)
+            }
+
+        @Test
+        fun newerBackup_isNotImported() =
+            runTest {
+                val newer = encryptJson("""{"records":[],"tags":[],"version":${BackupManager.FORMAT_VERSION + 1}}""")
+
+                assertThrows<NewerBackupFormatException> { backupManager.importDatabase(newer, PASSWORD.toCharArray()) }
+                coVerify(exactly = 0) { changeTracker.recordChange(any<suspend () -> Any?>()) }
+                coVerify(exactly = 0) { recordDao.upsertRecord(any()) }
+                coVerify(exactly = 0) { tagDao.insertTag(any()) }
+            }
+    }
 
     @Test
     fun replaceVault_replacesEverything_withTheSyncedTimestamp() =
