@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.plugin.serialization)
     alias(libs.plugins.dagger.hilt.android)
     alias(libs.plugins.jlleitschuh.ktlint)
+    alias(libs.plugins.androidx.room)
+}
+
+// Room writes each database version's schema here, to be checked in: migrations are tested
+// against these files, and a schema change shows up in review.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 // Read via the Provider API (not a plain File/InputStream read) so the Configuration
