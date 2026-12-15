@@ -87,7 +87,7 @@ private fun Image.backdrop(): IconBackdrop {
  * Behind a mark in the dark theme: light enough for a dark mark to stand out on, as it would on white, without white's glare among
  * the dark theme's colors.
  */
-private val DARK_THEME_ICON_BACKGROUND = Color(0xFFDADADA)
+private val DARK_THEME_ICON_BACKGROUND = Color(0xFFE6E6E6)
 
 @Composable
 private fun LetterIcon(name: String) {
