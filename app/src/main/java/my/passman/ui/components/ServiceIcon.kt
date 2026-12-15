@@ -18,13 +18,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil3.Image
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import my.passman.favicon.IconBackdrop
 import my.passman.favicon.ServiceDomains
 import my.passman.ui.theme.LocalDarkTheme
 
 /**
  * The service's icon, or the first letter of [name] until there is one (no known domain,
- * offline, no icon for the site).
+ * offline, no icon for the site). An icon with a background of its own fills the tile; a mark on
+ * transparency gets a light backdrop and room around it (see [IconBackdrop]).
  */
 @Composable
 fun ServiceIcon(
@@ -33,29 +40,51 @@ fun ServiceIcon(
     modifier: Modifier = Modifier,
 ) {
     val domain = ServiceDomains.of(name, website)
-    val iconBackground = if (LocalDarkTheme.current) DARK_THEME_ICON_BACKGROUND else Color.White
-    var isLoaded by remember(domain) { mutableStateOf(false) }
+    val context = LocalPlatformContext.current
+    val lightBackdrop = if (LocalDarkTheme.current) DARK_THEME_ICON_BACKGROUND else Color.White
+    // Null until the icon has loaded: the letter shows until then.
+    var backdrop by remember(domain) { mutableStateOf<IconBackdrop?>(null) }
     Box(modifier = modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
-        if (!isLoaded) LetterIcon(name)
+        if (backdrop == null) LetterIcon(name)
         if (domain != null) {
+            val request =
+                remember(domain) {
+                    ImageRequest
+                        .Builder(context)
+                        .data(ServiceDomains.iconUrl(domain))
+                        // Software bitmaps, so that their pixels can be read to pick the backdrop.
+                        .allowHardware(false)
+                        .build()
+                }
             AsyncImage(
-                model = ServiceDomains.iconUrl(domain),
+                model = request,
                 contentDescription = null,
-                onSuccess = { isLoaded = true },
-                onError = { isLoaded = false },
+                onSuccess = { state -> backdrop = state.result.image.backdrop() },
+                onError = { backdrop = null },
                 modifier =
                     Modifier
                         .matchParentSize()
-                        // Light behind the icon in either theme: many are dark marks on transparency.
-                        .then(if (isLoaded) Modifier.background(iconBackground) else Modifier)
-                        .padding(6.dp),
+                        .then(
+                            when (val current = backdrop) {
+                                null -> Modifier
+                                is IconBackdrop.Own -> Modifier.background(Color(current.argb))
+                                IconBackdrop.Light -> Modifier.background(lightBackdrop).padding(6.dp)
+                            },
+                        ),
             )
         }
     }
 }
 
+private fun Image.backdrop(): IconBackdrop {
+    val bitmap = toBitmap()
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    return IconBackdrop.of(bitmap.width, bitmap.height, pixels)
+}
+
 /**
- * Light enough for a dark mark to stand out on, as it would on white, without white's glare among
+ * Behind a mark in the dark theme: light enough for a dark mark to stand out on, as it would on white, without white's glare among
  * the dark theme's colors.
  */
 private val DARK_THEME_ICON_BACKGROUND = Color(0xFFDADADA)
