@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import my.passman.favicon.ServiceDomains
+import my.passman.ui.theme.LocalDarkTheme
 
 /**
  * The service's icon, or the first letter of [name] until there is one (no known domain,
@@ -32,6 +33,7 @@ fun ServiceIcon(
     modifier: Modifier = Modifier,
 ) {
     val domain = ServiceDomains.of(name, website)
+    val iconBackground = if (LocalDarkTheme.current) DARK_THEME_ICON_BACKGROUND else Color.White
     var isLoaded by remember(domain) { mutableStateOf(false) }
     Box(modifier = modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
         if (!isLoaded) LetterIcon(name)
@@ -45,12 +47,18 @@ fun ServiceIcon(
                     Modifier
                         .matchParentSize()
                         // Light behind the icon in either theme: many are dark marks on transparency.
-                        .then(if (isLoaded) Modifier.background(Color.White) else Modifier)
+                        .then(if (isLoaded) Modifier.background(iconBackground) else Modifier)
                         .padding(6.dp),
             )
         }
     }
 }
+
+/**
+ * Light enough for a dark mark to stand out on, as it would on white, without white's glare among
+ * the dark theme's colors.
+ */
+private val DARK_THEME_ICON_BACKGROUND = Color(0xFFDADADA)
 
 @Composable
 private fun LetterIcon(name: String) {
