@@ -511,9 +511,12 @@ private fun RecordTagChip(
             Text(
                 text = tag.name,
                 style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         },
-        modifier = modifier,
+        // Capped, so that a long tag name leaves the record's own name and login most of the card.
+        modifier = modifier.widthIn(max = 120.dp),
         colors =
             SuggestionChipDefaults.suggestionChipColors(
                 containerColor = tagColors.container,
