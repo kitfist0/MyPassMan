@@ -28,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -389,19 +391,25 @@ fun RecordCard(
     val passwordLabel = stringResource(R.string.clipboard_password_label)
     val passwordCopiedToast = stringResource(R.string.password_copied)
 
+    // Close to the background, unlike the default surfaceContainerHighest, and two steps away
+    // from the surfaceContainerHigh toolbar pill so the two never blend.
+    val containerColor =
+        if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    // A faint wash of the theme's primary color from the top start corner, fading into the
+    // container color: depth without changing how light the card is overall.
+    val wash = MaterialTheme.colorScheme.primary.copy(alpha = CARD_GRADIENT_TINT)
+    val tint = wash.compositeOver(containerColor)
+    val gradient = Brush.linearGradient(listOf(tint, containerColor))
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        // Close to the background, unlike the default surfaceContainerHighest, and two steps away
-        // from the surfaceContainerHigh toolbar pill so the two never blend.
-        colors =
-            CardDefaults.cardColors(
-                containerColor =
-                    if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
+        // The gradient is drawn by the content, under the ripple.
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Box(
             modifier =
                 Modifier
+                    .background(gradient)
                     .combinedClickable(
                         onClick = onClick,
                         onLongClick = {
@@ -429,6 +437,9 @@ fun RecordCard(
         }
     }
 }
+
+/** How much of the primary color tints a record card's top start corner. */
+private const val CARD_GRADIENT_TINT = 0.03f
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
