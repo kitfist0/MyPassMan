@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import my.passman.data.Record
 import my.passman.data.RecordRepository
+import my.passman.data.RecordType
+import my.passman.data.login
 import my.passman.data.SettingsRepository
 import javax.inject.Inject
 
@@ -32,6 +34,8 @@ class AutofillAuthViewModel @Inject constructor(
             val records = runCatching {
                 recordRepository.getRecordsList().getOrThrow()
             }.getOrNull()?.filter {
+                it.type == RecordType.LOGIN
+            }?.filter {
                 it.name.contains(query, ignoreCase = true) ||
                 it.login.contains(query, ignoreCase = true) ||
                 it.comment.contains(query, ignoreCase = true)

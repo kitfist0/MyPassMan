@@ -1,5 +1,6 @@
 package my.passman.ui
 
+import my.passman.data.RecordType
 import my.passman.ui.screens.pin.PinMode
 import java.util.UUID
 
@@ -8,6 +9,8 @@ sealed class Screen {
 
     data class Edit(
         val recordId: Long? = null,
+        /** What a new record ([recordId] null) will be. */
+        val newRecordType: RecordType = RecordType.LOGIN,
         val sessionKey: String = UUID.randomUUID().toString(),
     ) : Screen()
 

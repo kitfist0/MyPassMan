@@ -26,9 +26,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
+import my.passman.data.FieldKind
+import my.passman.data.FieldSpec
+import my.passman.data.RecordField
+import my.passman.data.RecordType
 import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.TagColorDot
 import my.passman.ui.components.dialogWidth
+import my.passman.ui.records.RecordTypeUi
 import my.passman.util.ClipboardUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,13 +50,6 @@ fun EditRecordScreen(
     onCancel: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-
-    val loginLabel = stringResource(R.string.label_login).lowercase()
-    val loginCopiedToast = stringResource(R.string.login_copied_toast)
-    val passwordLabel = stringResource(R.string.clipboard_password_label)
-    val passwordCopiedToast = stringResource(R.string.password_copied_toast)
-
     val recordId = state.recordId
     val isNewRecord = recordId == null
 
@@ -123,15 +121,7 @@ fun EditRecordScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        if (isNewRecord) {
-                            stringResource(R.string.new_record)
-                        } else {
-                            stringResource(
-                                R.string.edit_record,
-                            )
-                        },
-                    )
+                    Text(stringResource(if (isNewRecord) R.string.new_record else R.string.edit_record))
                 },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.onBackPressed() }) {
@@ -210,107 +200,26 @@ fun EditRecordScreen(
                     )
                 }
 
-                with(sharedTransitionScope) {
-                    OutlinedTextField(
-                        value = state.login,
-                        onValueChange = viewModel::onLoginChange,
-                        label = { Text(stringResource(R.string.label_login)) },
+                state.type.fields.forEach { spec ->
+                    RecordFieldInput(
+                        type = state.type,
+                        spec = spec,
+                        value = state.field(spec.key),
+                        revealed = spec.key in state.revealedFields,
+                        canCopy = !isNewRecord,
+                        onValueChange = { viewModel.onFieldChange(spec.key, it) },
+                        onToggleVisibility = { viewModel.toggleFieldVisibility(spec.key) },
                         modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .sharedElement(
-                                    rememberSharedContentState(key = if (recordId != null) "login-$recordId" else "new-login"),
+                            with(sharedTransitionScope) {
+                                Modifier.sharedElement(
+                                    rememberSharedContentState(
+                                        key = if (recordId != null) "${spec.key}-$recordId" else "new-${spec.key}",
+                                    ),
                                     animatedVisibilityScope = animatedVisibilityScope,
-                                ),
-                        trailingIcon = {
-                            if (!isNewRecord && state.login.isNotBlank()) {
-                                IconButton(
-                                    onClick = {
-                                        ClipboardUtils.copyToClipboard(
-                                            context = context,
-                                            text = state.login,
-                                            label = loginLabel,
-                                            toastMessage = loginCopiedToast,
-                                        )
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Default.ContentCopy,
-                                        contentDescription = stringResource(R.string.copy_login),
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
+                                )
+                            },
                     )
                 }
-
-                with(sharedTransitionScope) {
-                    OutlinedTextField(
-                        value = state.secret,
-                        onValueChange = viewModel::onSecretChange,
-                        label = { Text(stringResource(R.string.label_secret)) },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .sharedElement(
-                                    rememberSharedContentState(key = if (recordId != null) "secret-$recordId" else "new-secret"),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                ),
-                        visualTransformation = if (state.secretVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            Row {
-                                IconButton(onClick = viewModel::toggleSecretVisibility) {
-                                    Icon(
-                                        if (state.secretVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                        contentDescription =
-                                            if (state.secretVisible) {
-                                                stringResource(
-                                                    R.string.hide_secret,
-                                                )
-                                            } else {
-                                                stringResource(R.string.show_secret)
-                                            },
-                                    )
-                                }
-                                if (!isNewRecord && state.secret.isNotBlank()) {
-                                    IconButton(
-                                        onClick = {
-                                            ClipboardUtils.copyToClipboard(
-                                                context = context,
-                                                text = state.secret,
-                                                label = passwordLabel,
-                                                isSensitive = true,
-                                                toastMessage = passwordCopiedToast,
-                                            )
-                                        },
-                                    ) {
-                                        Icon(
-                                            Icons.Default.ContentCopy,
-                                            contentDescription = stringResource(R.string.copy_secret),
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        singleLine = true,
-                    )
-                }
-
-                OutlinedTextField(
-                    value = state.website,
-                    onValueChange = viewModel::onWebsiteChange,
-                    label = { Text(stringResource(R.string.label_website)) },
-                    placeholder = { Text("example.com") },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions =
-                        KeyboardOptions(
-                            keyboardType = KeyboardType.Uri,
-                            autoCorrectEnabled = false,
-                            imeAction = ImeAction.Next,
-                        ),
-                    singleLine = true,
-                )
 
                 with(sharedTransitionScope) {
                     OutlinedTextField(
@@ -415,3 +324,76 @@ fun EditRecordScreen(
 }
 
 private val TAG_DOT_SIZE = 12.dp
+
+/** One field of the record's type, entered the way its [FieldSpec.kind] wants. */
+@Composable
+private fun RecordFieldInput(
+    type: RecordType,
+    spec: FieldSpec,
+    value: String,
+    revealed: Boolean,
+    canCopy: Boolean,
+    onValueChange: (String) -> Unit,
+    onToggleVisibility: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val kind = spec.kind
+    val label = stringResource(RecordTypeUi.fieldLabel(type, spec.key))
+    val copiedToast =
+        when (spec.key) {
+            RecordField.USERNAME -> stringResource(R.string.login_copied_toast)
+            RecordField.PASSWORD -> stringResource(R.string.password_copied_toast)
+            else -> stringResource(R.string.field_copied, label)
+        }
+    val hidden = kind.concealed && !revealed
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = if (kind == FieldKind.URL) ({ Text("example.com") }) else null,
+        modifier = modifier.fillMaxWidth(),
+        visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType = kind.keyboardType(hidden),
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Next,
+            ),
+        singleLine = true,
+        trailingIcon = {
+            Row {
+                if (kind.concealed) {
+                    IconButton(onClick = onToggleVisibility) {
+                        Icon(
+                            if (revealed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = stringResource(if (revealed) R.string.hide_secret else R.string.show_secret),
+                        )
+                    }
+                }
+                if (canCopy && value.isNotBlank()) {
+                    IconButton(
+                        onClick = {
+                            ClipboardUtils.copyToClipboard(
+                                context = context,
+                                text = value,
+                                label = label.lowercase(),
+                                isSensitive = kind.concealed,
+                                toastMessage = copiedToast,
+                            )
+                        },
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.copy_field, label))
+                    }
+                }
+            }
+        },
+    )
+}
+
+private fun FieldKind.keyboardType(hidden: Boolean): KeyboardType =
+    when (this) {
+        FieldKind.PASSWORD -> if (hidden) KeyboardType.Password else KeyboardType.Text
+        FieldKind.URL -> KeyboardType.Uri
+        FieldKind.TEXT -> KeyboardType.Text
+    }

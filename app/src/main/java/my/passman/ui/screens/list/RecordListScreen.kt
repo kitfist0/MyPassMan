@@ -40,11 +40,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.Record
+import my.passman.data.RecordField
 import my.passman.data.Tag
 import my.passman.data.TagColor
+import my.passman.data.website
 import my.passman.ui.components.HintBanner
 import my.passman.ui.components.ServiceIcon
 import my.passman.ui.components.TagColorDot
+import my.passman.ui.records.RecordTypeUi
 import my.passman.ui.theme.scheme
 import my.passman.util.ClipboardUtils
 
@@ -388,8 +391,15 @@ fun RecordCard(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val passwordLabel = stringResource(R.string.clipboard_password_label)
-    val passwordCopiedToast = stringResource(R.string.password_copied)
+    // What a long press copies: a login's password, a card's number, a note's text...
+    val copyKey = record.type.copyField
+    val copyLabel = copyKey?.let { stringResource(RecordTypeUi.fieldLabel(record.type, it)) }
+    val copiedToast =
+        when {
+            copyKey == RecordField.PASSWORD -> stringResource(R.string.password_copied)
+            copyLabel != null -> stringResource(R.string.field_copied, copyLabel)
+            else -> null
+        }
 
     // Close to the background, unlike the default surfaceContainerHighest, and two steps away
     // from the surfaceContainerHigh toolbar pill so the two never blend.
@@ -412,15 +422,18 @@ fun RecordCard(
                     .background(gradient)
                     .combinedClickable(
                         onClick = onClick,
-                        onLongClick = {
-                            ClipboardUtils.copyToClipboard(
-                                context = context,
-                                text = record.secret,
-                                label = passwordLabel,
-                                isSensitive = true,
-                                toastMessage = passwordCopiedToast,
-                            )
-                        },
+                        onLongClick =
+                            copyKey?.let { key ->
+                                {
+                                    ClipboardUtils.copyToClipboard(
+                                        context = context,
+                                        text = record.field(key),
+                                        label = copyLabel.orEmpty().lowercase(),
+                                        isSensitive = true,
+                                        toastMessage = copiedToast,
+                                    )
+                                }
+                            },
                     ).padding(16.dp)
                     .fillMaxWidth(),
         ) {
@@ -464,32 +477,21 @@ private fun RowScope.RecordCardText(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (record.login.isNotBlank()) {
+            RecordTypeUi.summary(record).forEach { line ->
+                if (line.masked) Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = record.login,
+                    text = line.text,
                     modifier =
                         Modifier.sharedElement(
-                            rememberSharedContentState(key = "login-${record.id}"),
+                            rememberSharedContentState(key = "${line.key}-${record.id}"),
                             animatedVisibilityScope = animatedVisibilityScope,
                         ),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = if (line.masked) Color.Unspecified else MaterialTheme.colorScheme.secondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "*".repeat(record.secret.length),
-                modifier =
-                    Modifier.sharedElement(
-                        rememberSharedContentState(key = "secret-${record.id}"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                    ),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
         Spacer(modifier = Modifier.height(4.dp))
         with(sharedTransitionScope) {
