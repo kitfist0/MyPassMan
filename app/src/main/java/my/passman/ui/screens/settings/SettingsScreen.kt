@@ -507,6 +507,11 @@ private fun GeneralSettingsCard(
                 supportingContent = { Text(sortOrderLabel) },
                 modifier = Modifier.clickable { viewModel.showSortDialog() },
             )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_manage_tags)) },
+                leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Label) },
+                modifier = Modifier.clickable { onManageTags() },
+            )
             if (themeLabel != null) {
                 ThemeListItem(viewModel = viewModel, themeLabel = themeLabel)
             }
@@ -567,12 +572,6 @@ private fun GeneralSettingsCard(
                     modifier = Modifier.clickable { viewModel.showAutoLockDialog() },
                 )
             }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_manage_tags)) },
-                leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Label) },
-                modifier = Modifier.clickable { onManageTags() },
-            )
-
             // Autofill Service
             val isAutofillEnabled =
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
