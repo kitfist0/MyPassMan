@@ -90,7 +90,7 @@ class BackupImportTest {
         uuid: String,
         name: String,
         tagUuid: String?,
-    ) = Record(
+    ) = Record.ofLogin(
         id = id,
         uuid = uuid,
         created = 1,

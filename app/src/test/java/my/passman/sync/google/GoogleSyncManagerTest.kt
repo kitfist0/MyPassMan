@@ -604,7 +604,7 @@ class GoogleSyncManagerTest {
         fun record(
             id: Long,
             name: String,
-        ) = Record(
+        ) = Record.ofLogin(
             id = id,
             uuid = "uuid-$id",
             created = 0L,

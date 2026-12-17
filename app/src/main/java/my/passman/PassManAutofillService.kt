@@ -24,6 +24,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import my.passman.data.RecordRepository
+import my.passman.data.RecordType
+import my.passman.data.login
+import my.passman.data.secret
 import my.passman.ui.autofill.AutofillAuthActivity
 import javax.inject.Inject
 
@@ -66,6 +69,8 @@ class PassManAutofillService : AutofillService() {
                 }
                 
                 val records = recordsResult.getOrThrow().filter {
+                    it.type == RecordType.LOGIN
+                }.filter {
                     it.name.contains(query, ignoreCase = true) ||
                     it.login.contains(query, ignoreCase = true) ||
                     it.comment.contains(query, ignoreCase = true)
@@ -156,7 +161,7 @@ class PassManAutofillService : AutofillService() {
 
         if (password.isNotEmpty()) {
             scope.launch {
-                val record = my.passman.data.Record(
+                val record = my.passman.data.Record.ofLogin(
                     uuid = my.passman.data.Record.newUuid(),
                     created = System.currentTimeMillis(),
                     modified = System.currentTimeMillis(),

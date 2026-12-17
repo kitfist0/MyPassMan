@@ -62,6 +62,8 @@
     <string name="label_secret">Секрет</string>
     <string name="label_comment">Комментарий</string>
     <string name="label_tag">Тег</string>
+    <string name="field_copied">Скопировано: %s</string>
+    <string name="copy_field">Копировать: %s</string>
     <string name="no_tag">Без тега</string>
     <string name="hide_secret">Скрыть секрет</string>
     <string name="show_secret">Показать секрет</string>

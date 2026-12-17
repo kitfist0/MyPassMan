@@ -17,9 +17,14 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import my.passman.data.Record
+import my.passman.data.RecordField
 import my.passman.data.RecordRepository
+import my.passman.data.RecordType
 import my.passman.data.Tag
 import my.passman.data.TagRepository
+import my.passman.data.login
+import my.passman.data.secret
+import my.passman.data.website
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach
@@ -36,7 +41,7 @@ import org.junit.jupiter.api.Test
 class EditRecordViewModelTest {
     private val tags = MutableStateFlow(listOf(Tag(id = 1, uuid = "tag-1", name = "work"), Tag(id = 2, uuid = "tag-2", name = "home")))
     private val existing =
-        Record(
+        Record.ofLogin(
             id = 7,
             uuid = "existing-uuid",
             created = 1_000,
@@ -73,7 +78,12 @@ class EditRecordViewModelTest {
     }
 
     private fun TestScope.viewModel(recordId: Long?): EditRecordViewModel =
-        EditRecordViewModel(recordRepository, tagRepository, eventBus, recordId).also { advanceUntilIdle() }
+        EditRecordViewModel(recordRepository, tagRepository, eventBus, recordId, RecordType.LOGIN).also { advanceUntilIdle() }
+
+    private val EditRecordScreenState.login get() = field(RecordField.USERNAME)
+    private val EditRecordScreenState.secret get() = field(RecordField.PASSWORD)
+    private val EditRecordScreenState.website get() = field(RecordField.WEBSITE)
+    private val EditRecordScreenState.secretVisible get() = RecordField.PASSWORD in revealedFields
 
     private fun EditRecordViewModel.exitRequested() = exitEvent.tryReceive().isSuccess
 
@@ -133,8 +143,8 @@ class EditRecordViewModelTest {
             val vm = viewModel(null)
 
             vm.onNameChange("Bank")
-            vm.onLoginChange("john")
-            vm.onSecretChange("pa55")
+            vm.onFieldChange(RecordField.USERNAME, "john")
+            vm.onFieldChange(RecordField.PASSWORD, "pa55")
             vm.onTagChange("tag-2")
 
             val state = vm.uiState.value
@@ -149,10 +159,10 @@ class EditRecordViewModelTest {
         runTest {
             val vm = viewModel(null)
 
-            vm.toggleSecretVisibility()
+            vm.toggleFieldVisibility(RecordField.PASSWORD)
             assertTrue(vm.uiState.value.secretVisible)
 
-            vm.toggleSecretVisibility()
+            vm.toggleFieldVisibility(RecordField.PASSWORD)
             assertFalse(vm.uiState.value.secretVisible)
         }
 
@@ -194,10 +204,10 @@ class EditRecordViewModelTest {
                 vm.onNameChange("Bank")
                 assertFalse(vm.uiState.value.canSave)
 
-                vm.onSecretChange("   ")
+                vm.onFieldChange(RecordField.PASSWORD, "   ")
                 assertFalse(vm.uiState.value.canSave)
 
-                vm.onSecretChange("pa55")
+                vm.onFieldChange(RecordField.PASSWORD, "pa55")
                 assertTrue(vm.uiState.value.canSave)
 
                 vm.onNameChange(" ")
@@ -211,10 +221,10 @@ class EditRecordViewModelTest {
                 coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
                 val vm = viewModel(null)
                 vm.onNameChange("  Bank ")
-                vm.onLoginChange(" john ")
-                vm.onSecretChange(" pa55 ")
+                vm.onFieldChange(RecordField.USERNAME, " john ")
+                vm.onFieldChange(RecordField.PASSWORD, " pa55 ")
                 vm.onCommentChange(" main account ")
-                vm.onWebsiteChange(" bank.example.com ")
+                vm.onFieldChange(RecordField.WEBSITE, " bank.example.com ")
                 vm.onTagChange("tag-2")
 
                 val before = System.currentTimeMillis()
@@ -265,7 +275,7 @@ class EditRecordViewModelTest {
             runTest {
                 val vm = viewModel(null)
                 vm.onNameChange("Bank")
-                vm.onSecretChange("pa55")
+                vm.onFieldChange(RecordField.PASSWORD, "pa55")
 
                 vm.onBackPressed()
 
@@ -291,7 +301,7 @@ class EditRecordViewModelTest {
         @Test
         fun loading_showsSpinnerThenFillsFields() =
             runTest {
-                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id)
+                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id, RecordType.LOGIN)
 
                 vm.uiState.test {
                     assertTrue(awaitItem().isLoading)
@@ -344,10 +354,10 @@ class EditRecordViewModelTest {
             runTest {
                 val vm = viewModel(existing.id)
 
-                vm.onWebsiteChange("mail.example.org")
+                vm.onFieldChange(RecordField.WEBSITE, "mail.example.org")
                 assertTrue(vm.uiState.value.canSave)
 
-                vm.onWebsiteChange(existing.website)
+                vm.onFieldChange(RecordField.WEBSITE, existing.website)
                 assertFalse(vm.uiState.value.canSave)
             }
 
@@ -356,7 +366,7 @@ class EditRecordViewModelTest {
             runTest {
                 val vm = viewModel(existing.id)
 
-                vm.onSecretChange("")
+                vm.onFieldChange(RecordField.PASSWORD, "")
 
                 assertFalse(vm.uiState.value.canSave)
             }
@@ -378,7 +388,7 @@ class EditRecordViewModelTest {
                 val saved = slot<Record>()
                 coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
                 val vm = viewModel(existing.id)
-                vm.onLoginChange("new@example.com")
+                vm.onFieldChange(RecordField.USERNAME, "new@example.com")
 
                 val before = System.currentTimeMillis()
                 val returnedId = vm.save()
@@ -431,7 +441,7 @@ class EditRecordViewModelTest {
         @Test
         fun onBackPressed_whileLoading_exits() =
             runTest {
-                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id)
+                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id, RecordType.LOGIN)
                 assertTrue(vm.uiState.value.isLoading)
 
                 vm.onBackPressed()

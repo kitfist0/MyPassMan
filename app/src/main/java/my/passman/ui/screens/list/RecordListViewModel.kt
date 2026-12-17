@@ -47,14 +47,10 @@ class RecordListViewModel @Inject constructor(
         ) { query, sort, tagUuid ->
             Triple(query, sort, tagUuid)
         }.flatMapLatest { (query, sort, tagUuid) ->
-            val flow =
-                if (query.isBlank()) {
-                    recordRepository.getAllRecords()
-                } else {
-                    recordRepository.searchRecords(query)
-                }
-            flow.valuesOrReport(eventBus, emptyList()).map { list ->
-                val filtered = if (tagUuid != null) list.filter { it.tag?.uuid == tagUuid } else list
+            // Searched here rather than in SQL: the fields are stored as one JSON value, and only
+            // some of them may be searched (see FieldSpec.searchable).
+            recordRepository.getAllRecords().valuesOrReport(eventBus, emptyList()).map { list ->
+                val filtered = list.filter { (tagUuid == null || it.tag?.uuid == tagUuid) && it.record.matches(query) }
                 when (sort) {
                     SortOrder.BY_NAME -> filtered.sortedBy { it.record.name.lowercase() }
                     SortOrder.BY_TAG ->

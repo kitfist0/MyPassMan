@@ -3,7 +3,6 @@ package my.passman.ui.screens.list
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -53,10 +52,6 @@ class RecordListViewModelTest {
     private val recordRepository =
         mockk<RecordRepository> {
             every { getAllRecords() } returns records.map { Result.success(it) }
-            every { searchRecords(any()) } answers {
-                val query = firstArg<String>()
-                records.map { list -> Result.success(list.filter { query in it.record.name || query in it.record.login }) }
-            }
         }
     private val tagRepository =
         mockk<TagRepository> {
@@ -214,7 +209,7 @@ class RecordListViewModelTest {
             }
 
         @Test
-        fun query_usesSearchAndKeepsSorting() =
+        fun query_filtersAndKeepsSorting() =
             runTest {
                 val vm = viewModel()
 
@@ -223,7 +218,6 @@ class RecordListViewModelTest {
 
                 assertEquals("john", vm.uiState.value.searchQuery)
                 assertEquals(listOf("bank", "Mail"), vm.names())
-                verify { recordRepository.searchRecords("john") }
             }
 
         @Test
@@ -235,7 +229,6 @@ class RecordListViewModelTest {
                 advanceUntilIdle()
 
                 assertEquals(3, vm.uiState.value.records.size)
-                verify(exactly = 0) { recordRepository.searchRecords(any()) }
             }
 
         @Test
@@ -361,7 +354,7 @@ class RecordListViewModelTest {
             tag: Tag?,
         ) = RecordWithTag(
             record =
-                Record(
+                Record.ofLogin(
                     id = id,
                     uuid = "uuid-$id",
                     created = created,

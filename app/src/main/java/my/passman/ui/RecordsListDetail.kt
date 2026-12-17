@@ -76,7 +76,7 @@ fun SharedTransitionScope.RecordsListDetail(
         openRecord?.let { screen ->
             hiltViewModel(
                 key = "edit-${screen.recordId}-${screen.sessionKey}",
-                creationCallback = { factory: EditRecordViewModel.Factory -> factory.create(screen.recordId) },
+                creationCallback = { factory: EditRecordViewModel.Factory -> factory.create(screen.recordId, screen.newRecordType) },
             )
         }
 

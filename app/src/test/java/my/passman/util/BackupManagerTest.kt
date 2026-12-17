@@ -246,7 +246,7 @@ class BackupManagerTest {
             uuid: String,
             modified: Long,
             tagUuid: String? = null,
-        ) = Record(
+        ) = Record.ofLogin(
             id = id,
             uuid = uuid,
             created = 1L,

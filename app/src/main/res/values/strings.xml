@@ -62,6 +62,8 @@
     <string name="label_secret">Secret</string>
     <string name="label_comment">Comment</string>
     <string name="label_tag">Tag</string>
+    <string name="field_copied">%s copied</string>
+    <string name="copy_field">Copy: %s</string>
     <string name="no_tag">No Tag</string>
     <string name="hide_secret">Hide secret</string>
     <string name="show_secret">Show secret</string>
