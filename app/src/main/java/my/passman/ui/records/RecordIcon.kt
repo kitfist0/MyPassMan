@@ -19,9 +19,9 @@ import my.passman.data.website
 import my.passman.ui.components.ServiceIcon
 
 /**
- * A record's icon: a login's service icon; a card's bank logo, guessed from its name, marked as
- * a card so that it can't pass for the bank's login; for anything else, and for a card whose bank
- * isn't known, the icon of its type.
+ * A record's icon: a login's service icon; a card's or an account's bank logo, guessed from its
+ * name, marked with the type so that it can't pass for the bank's login; for anything else, and
+ * when the bank isn't known, the icon of its type.
  */
 @Composable
 fun RecordIcon(
@@ -30,7 +30,7 @@ fun RecordIcon(
 ) {
     when (record.type) {
         RecordType.LOGIN -> ServiceIcon(name = record.name, website = record.website, modifier = modifier)
-        RecordType.CARD ->
+        RecordType.CARD, RecordType.BANK_ACCOUNT ->
             ServiceIcon(
                 name = record.name,
                 website = "",

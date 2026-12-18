@@ -33,6 +33,15 @@ enum class RecordType(
             ),
         copyField = RecordField.NUMBER,
     ),
+    BANK_ACCOUNT(
+        fields =
+            listOf(
+                FieldSpec(RecordField.ACCOUNT_HOLDER, FieldKind.TEXT, searchable = true),
+                FieldSpec(RecordField.IBAN, FieldKind.IBAN, required = true, searchable = true),
+                FieldSpec(RecordField.SWIFT, FieldKind.TEXT, searchable = true),
+            ),
+        copyField = RecordField.IBAN,
+    ),
 
     /**
      * A person, with an identity document if any: one record per document (passport, ID card,
@@ -52,6 +61,16 @@ enum class RecordType(
                 FieldSpec(RecordField.ADDRESS, FieldKind.MULTILINE, searchable = true),
             ),
         copyField = RecordField.NUMBER,
+    ),
+
+    /** A network without a password is open, so only its name is required. */
+    WIFI(
+        fields =
+            listOf(
+                FieldSpec(RecordField.SSID, FieldKind.TEXT, required = true, searchable = true),
+                FieldSpec(RecordField.PASSWORD, FieldKind.PASSWORD),
+            ),
+        copyField = RecordField.PASSWORD,
     ),
 }
 
@@ -91,6 +110,9 @@ enum class FieldKind(
 
     /** DD.MM.YYYY. */
     DATE,
+
+    /** An account number, IBAN or domestic: letters and digits, kept without spaces so it copies clean. */
+    IBAN,
 }
 
 /** Keys of [Record.fields]. They are stored in the vault and in backups: don't rename them. */
@@ -112,6 +134,10 @@ object RecordField {
     const val ISSUED_BY = "issuedBy"
     const val ISSUE_DATE = "issueDate"
     const val EXPIRY_DATE = "expiryDate"
+    const val ACCOUNT_HOLDER = "accountHolder"
+    const val IBAN = "iban"
+    const val SWIFT = "swift"
+    const val SSID = "ssid"
 }
 
 /**
@@ -124,6 +150,7 @@ fun FieldKind.normalize(input: String): String =
         FieldKind.PIN -> input.digits(PIN_DIGITS)
         FieldKind.EXPIRY -> input.digits(EXPIRY_DIGITS).grouped(2)
         FieldKind.DATE -> input.digits(DATE_DIGITS).grouped(2, 2)
+        FieldKind.IBAN -> input.filter(Char::isLetterOrDigit).uppercase().take(IBAN_CHARS)
         else -> if (multiline) input else input.replace("\n", "")
     }
 
@@ -146,3 +173,4 @@ private const val CARD_NUMBER_DIGITS = 19
 private const val PIN_DIGITS = 8
 private const val EXPIRY_DIGITS = 4
 private const val DATE_DIGITS = 8
+private const val IBAN_CHARS = 34

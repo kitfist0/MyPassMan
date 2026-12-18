@@ -62,6 +62,31 @@ class RecordTypeUiTest {
     }
 
     @Test
+    fun summary_bankAccount_showsHolderAndLastDigits() {
+        val record =
+            record(
+                RecordType.BANK_ACCOUNT,
+                RecordField.ACCOUNT_HOLDER to "Anna Nowak",
+                RecordField.IBAN to "PL61109010140000071219812874",
+            )
+
+        assertEquals(
+            listOf(SummaryLine(RecordField.ACCOUNT_HOLDER, "Anna Nowak"), SummaryLine(RecordField.IBAN, "**** 2874", masked = true)),
+            RecordTypeUi.summary(record),
+        )
+    }
+
+    @Test
+    fun summary_wifi_showsNetworkAndHidesPassword() {
+        val record = record(RecordType.WIFI, RecordField.SSID to "Home", RecordField.PASSWORD to "secret")
+
+        assertEquals(
+            listOf(SummaryLine(RecordField.SSID, "Home"), SummaryLine(RecordField.PASSWORD, "******", masked = true)),
+            RecordTypeUi.summary(record),
+        )
+    }
+
+    @Test
     fun summary_leavesOutBlankFields() {
         assertEquals(emptyList<SummaryLine>(), RecordTypeUi.summary(record(RecordType.IDENTITY)))
     }

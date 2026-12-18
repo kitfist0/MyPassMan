@@ -14,6 +14,12 @@ class RecordTypeTest {
     }
 
     @Test
+    fun normalize_keepsAnAccountNumberCompactAndUppercase() {
+        assertEquals("PL61109010140000071219812874", FieldKind.IBAN.normalize("pl61 1090-1014 0000 0712 1981 2874"))
+        assertEquals(34, FieldKind.IBAN.normalize("A".repeat(40)).length)
+    }
+
+    @Test
     fun normalize_formatsExpiryAsTyped() {
         assertEquals("1", FieldKind.EXPIRY.normalize("1"))
         assertEquals("12", FieldKind.EXPIRY.normalize("12"))

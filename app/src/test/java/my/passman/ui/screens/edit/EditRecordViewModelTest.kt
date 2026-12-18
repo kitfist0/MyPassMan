@@ -496,6 +496,27 @@ class EditRecordViewModelTest {
             }
 
         @Test
+        fun openWifi_canBeSavedWithItsNameAlone() =
+            runTest {
+                val vm = newRecord(RecordType.WIFI)
+                vm.onNameChange("Home")
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.SSID, "Home 5G")
+                assertTrue(vm.uiState.value.canSave)
+            }
+
+        @Test
+        fun bankAccount_keepsTheAccountNumberWithoutSpaces() =
+            runTest {
+                val vm = newRecord(RecordType.BANK_ACCOUNT)
+
+                vm.onFieldChange(RecordField.IBAN, "PL61 1090 1014 0000 0712 1981 2874")
+
+                assertEquals("PL61109010140000071219812874", vm.uiState.value.field(RecordField.IBAN))
+            }
+
+        @Test
         fun onFieldChange_normalizesByKindAndIgnoresOtherTypesFields() =
             runTest {
                 val vm = newRecord(RecordType.CARD)

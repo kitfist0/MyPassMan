@@ -65,11 +65,15 @@
     <string name="record_type_login">Login</string>
     <string name="record_type_note">Secure note</string>
     <string name="record_type_card">Bank card</string>
+    <string name="record_type_bank_account">Bank account</string>
     <string name="record_type_identity">Identity</string>
+    <string name="record_type_wifi">Wi-Fi</string>
     <string name="new_record_login">New Login</string>
     <string name="new_record_note">New Note</string>
     <string name="new_record_card">New Card</string>
+    <string name="new_record_bank_account">New Bank Account</string>
     <string name="new_record_identity">New Identity</string>
+    <string name="new_record_wifi">New Wi-Fi</string>
     <string name="add_record_title">What to add</string>
     <string name="label_note_text">Note</string>
     <string name="label_cardholder">Cardholder</string>
@@ -86,6 +90,11 @@
     <string name="label_issued_by">Issued by</string>
     <string name="label_issue_date">Date of issue</string>
     <string name="label_valid_until">Valid until</string>
+    <string name="label_account_holder">Account holder</string>
+    <string name="label_iban">Account number (IBAN)</string>
+    <string name="label_swift">SWIFT/BIC</string>
+    <string name="label_ssid">Network name</string>
+    <string name="label_wifi_password">Password</string>
     <string name="placeholder_expiry">MM/YY</string>
     <string name="placeholder_date">DD.MM.YYYY</string>
     <string name="field_copied">%s copied</string>
