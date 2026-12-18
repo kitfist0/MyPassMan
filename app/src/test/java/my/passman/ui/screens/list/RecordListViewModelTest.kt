@@ -170,6 +170,28 @@ class RecordListViewModelTest {
             }
 
         @Test
+        fun byType_groupsTypesInTheirOrderAndNamesWithin() =
+            runTest {
+                fun typed(
+                    id: Long,
+                    type: RecordType,
+                    name: String,
+                ) = RecordWithTag(Record(id = id, uuid = "uuid-$id", created = id, modified = id, type = type, name = name), tag = null)
+                records.value =
+                    listOf(
+                        typed(4, RecordType.WIFI, "Home"),
+                        typed(5, RecordType.CARD, "Visa"),
+                        typed(6, RecordType.NOTE, "Recovery codes"),
+                        typed(7, RecordType.CARD, "amex"),
+                        mail,
+                        bank,
+                    )
+                sortOrder.value = SortOrder.BY_TYPE
+
+                assertEquals(listOf("bank", "Mail", "Recovery codes", "amex", "Visa", "Home"), viewModel().names())
+            }
+
+        @Test
         fun byCreated_newestFirst() =
             runTest {
                 sortOrder.value = SortOrder.BY_CREATED
