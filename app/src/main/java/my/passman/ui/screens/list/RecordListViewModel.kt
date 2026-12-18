@@ -58,6 +58,8 @@ class RecordListViewModel @Inject constructor(
                             compareBy<RecordWithTag, String?>(nullsLast()) { it.tag?.name?.lowercase() }
                                 .thenBy { it.record.name.lowercase() },
                         )
+                    SortOrder.BY_TYPE ->
+                        filtered.sortedWith(compareBy<RecordWithTag> { it.record.type }.thenBy { it.record.name.lowercase() })
                     SortOrder.BY_CREATED -> filtered.sortedByDescending { it.record.created }
                     SortOrder.BY_MODIFIED -> filtered.sortedByDescending { it.record.modified }
                 }

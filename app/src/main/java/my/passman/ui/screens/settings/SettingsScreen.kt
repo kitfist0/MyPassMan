@@ -110,6 +110,7 @@ fun SettingsScreen(
         when (state.sortOrder) {
             SortOrder.BY_NAME -> stringResource(R.string.sort_alphabetical)
             SortOrder.BY_TAG -> stringResource(R.string.sort_tag)
+            SortOrder.BY_TYPE -> stringResource(R.string.sort_type)
             SortOrder.BY_CREATED -> stringResource(R.string.sort_creation_time)
             SortOrder.BY_MODIFIED -> stringResource(R.string.sort_modified_time)
         }
@@ -209,6 +210,14 @@ fun SettingsScreen(
                     selected = state.sortOrder == SortOrder.BY_TAG,
                     onClick = {
                         viewModel.onSortOrderChange(SortOrder.BY_TAG)
+                        viewModel.dismissSortDialog()
+                    },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.sort_type),
+                    selected = state.sortOrder == SortOrder.BY_TYPE,
+                    onClick = {
+                        viewModel.onSortOrderChange(SortOrder.BY_TYPE)
                         viewModel.dismissSortDialog()
                     },
                 )
