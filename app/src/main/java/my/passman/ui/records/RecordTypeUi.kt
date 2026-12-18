@@ -2,9 +2,9 @@ package my.passman.ui.records
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CreditCard
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.ui.graphics.vector.ImageVector
 import my.passman.R
@@ -36,7 +36,7 @@ object RecordTypeUi {
     fun icon(type: RecordType): ImageVector =
         when (type) {
             RecordType.LOGIN -> Icons.Outlined.Key
-            RecordType.NOTE -> Icons.Outlined.EditNote
+            RecordType.NOTE -> Icons.AutoMirrored.Outlined.TextSnippet
             RecordType.CARD -> Icons.Outlined.CreditCard
             RecordType.IDENTITY -> Icons.Outlined.Badge
         }
