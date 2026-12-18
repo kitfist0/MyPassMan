@@ -19,11 +19,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -365,10 +369,16 @@ private fun RecordFieldInput(
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it) } },
         modifier = modifier.fillMaxWidth(),
-        visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation =
+            when {
+                hidden -> PasswordVisualTransformation()
+                kind == FieldKind.IBAN -> GroupsOfFour
+                else -> VisualTransformation.None
+            },
         keyboardOptions =
             KeyboardOptions(
                 keyboardType = kind.keyboardType(hidden),
+                capitalization = if (kind == FieldKind.IBAN) KeyboardCapitalization.Characters else KeyboardCapitalization.None,
                 autoCorrectEnabled = kind == FieldKind.MULTILINE,
                 imeAction = if (kind.multiline) ImeAction.Default else ImeAction.Next,
             ),
@@ -412,7 +422,23 @@ private fun FieldKind.keyboardType(hidden: Boolean): KeyboardType =
         FieldKind.EMAIL -> KeyboardType.Email
         FieldKind.PHONE -> KeyboardType.Phone
         FieldKind.CARD_NUMBER, FieldKind.PIN, FieldKind.EXPIRY, FieldKind.DATE -> KeyboardType.Number
-        FieldKind.TEXT, FieldKind.MULTILINE -> KeyboardType.Text
+        FieldKind.TEXT, FieldKind.MULTILINE, FieldKind.IBAN -> KeyboardType.Text
     }
+
+/** Shows "PL61109010140000071219812874" as "PL61 1090 1014 0000 0712 1981 2874", as banks print it. */
+private object GroupsOfFour : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val grouped = text.text.chunked(IBAN_GROUP).joinToString(" ")
+        val mapping =
+            object : OffsetMapping {
+                override fun originalToTransformed(offset: Int) = offset + (offset - 1).coerceAtLeast(0) / IBAN_GROUP
+
+                override fun transformedToOriginal(offset: Int) = (offset - offset / (IBAN_GROUP + 1)).coerceIn(0, text.length)
+            }
+        return TransformedText(AnnotatedString(grouped), mapping)
+    }
+}
+
+private const val IBAN_GROUP = 4
 
 private const val MULTILINE_MIN_LINES = 3

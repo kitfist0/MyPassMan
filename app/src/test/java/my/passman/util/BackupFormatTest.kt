@@ -40,7 +40,9 @@ class BackupFormatTest {
                 "LOGIN: username, password, website",
                 "NOTE: text",
                 "CARD: cardholder, number, expiry, cvv, pin",
+                "BANK_ACCOUNT: accountHolder, iban, swift",
                 "IDENTITY: fullName, number, issuedBy, issueDate, expiryDate, birthDate, email, phone, address",
+                "WIFI: ssid, password",
             ),
             RecordType.entries.map { type -> "$type: " + type.fields.joinToString { it.key } },
         )
@@ -86,7 +88,7 @@ class BackupFormatTest {
                 "records[].uuid: String",
                 "records[].created: Long",
                 "records[].modified: Long",
-                "records[].type: enum(LOGIN, NOTE, CARD, IDENTITY) = default",
+                "records[].type: enum(LOGIN, NOTE, CARD, BANK_ACCOUNT, IDENTITY, WIFI) = default",
                 "records[].name: String",
                 "records[].fields: Map<String, String> = default",
                 "records[].comment: String = default",
