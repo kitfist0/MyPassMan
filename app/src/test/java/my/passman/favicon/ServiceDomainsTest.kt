@@ -25,6 +25,11 @@ class ServiceDomainsTest {
         "Госуслуги, gosuslugi.ru",
         "ВКонтакте, vk.com",
         "Jira, atlassian.com",
+        "Yahoo Mail, yahoo.com",
+        "Tutanota, tuta.com",
+        "Bluesky, bsky.app",
+        "Facebook Messenger, messenger.com",
+        "Signal (backup PIN), signal.org",
     )
     fun findsTheDomain(
         name: String,
