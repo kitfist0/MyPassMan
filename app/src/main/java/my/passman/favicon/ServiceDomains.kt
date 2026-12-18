@@ -10,6 +10,9 @@ import java.net.IDN
 object ServiceDomains {
     private const val MAX_DOMAIN_LENGTH = 253
 
+    /** The most words a known service's name takes ("Bank of America"). */
+    private const val MAX_NAME_WORDS = 3
+
     /** Labels of letters, digits and inner hyphens: nothing that could change the icon request. */
     private val SAFE_DOMAIN = Regex("""(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,24}|xn--[a-z0-9-]+)""")
 
@@ -45,9 +48,12 @@ object ServiceDomains {
         val lowercase = name.trim().lowercase()
         domainInName.find(lowercase)?.let { return it.groupValues[1].removePrefix("www.") }
         KNOWN[normalize(lowercase)]?.let { return it }
-        // "Sberbank Online", "Steam (main)": the first word alone often names the service.
-        val firstWord = lowercase.split(Regex("""[\s(]+""")).firstOrNull().orEmpty()
-        return KNOWN[normalize(firstWord)]
+        // "Bank of America Visa", "Credit Agricole card", "Steam (main)": the first few words, or the
+        // first alone, often name the service.
+        val words = lowercase.split(Regex("""[\s(]+""")).filter { it.isNotEmpty() }
+        return (MAX_NAME_WORDS downTo 1).firstNotNullOfOrNull { count ->
+            words.takeIf { it.size >= count }?.let { KNOWN[normalize(it.take(count).joinToString(""))] }
+        }
     }
 
     /** DuckDuckGo's icon for [domain]: only the domain is sent, nothing else from the record. */
@@ -90,6 +96,31 @@ object ServiceDomains {
             add("aliexpress.com", "aliexpress", "алиэкспресс")
             add("ebay.com", "ebay")
             add("paypal.com", "paypal")
+            add("hsbc.com", "hsbc")
+            add("citi.com", "citi", "citibank")
+            add("chase.com", "chase", "jpmorganchase")
+            add("bankofamerica.com", "bankofamerica", "bofa")
+            add("wellsfargo.com", "wellsfargo")
+            add("capitalone.com", "capitalone")
+            add("americanexpress.com", "americanexpress", "amex")
+            add("barclays.co.uk", "barclays")
+            add("lloydsbank.com", "lloyds", "lloydsbank")
+            add("natwest.com", "natwest")
+            add("sc.com", "standardchartered")
+            add("db.com", "deutschebank")
+            add("commerzbank.de", "commerzbank")
+            add("ing.com", "ing", "ingbank")
+            add("santander.com", "santander")
+            add("bnpparibas.com", "bnpparibas", "bnp")
+            add("societegenerale.com", "societegenerale", "sociétégénérale")
+            add("credit-agricole.com", "creditagricole", "créditagricole")
+            add("unicredit.eu", "unicredit")
+            add("ubs.com", "ubs")
+            add("revolut.com", "revolut")
+            add("wise.com", "wise", "transferwise")
+            add("monzo.com", "monzo")
+            add("n26.com", "n26")
+            add("bunq.com", "bunq")
             add("telegram.org", "telegram", "телеграм")
             add("whatsapp.com", "whatsapp")
             add("facebook.com", "facebook", "фейсбук")
