@@ -36,7 +36,12 @@ class BackupFormatTest {
     @Test
     fun fieldKeys_areTheOnesBackupsUse() {
         assertEquals(
-            listOf("LOGIN: username, password, website"),
+            listOf(
+                "LOGIN: username, password, website",
+                "NOTE: text",
+                "CARD: cardholder, number, expiry, cvv, pin",
+                "IDENTITY: fullName, number, issuedBy, issueDate, expiryDate, birthDate, email, phone, address",
+            ),
             RecordType.entries.map { type -> "$type: " + type.fields.joinToString { it.key } },
         )
     }
@@ -81,7 +86,7 @@ class BackupFormatTest {
                 "records[].uuid: String",
                 "records[].created: Long",
                 "records[].modified: Long",
-                "records[].type: enum(LOGIN) = default",
+                "records[].type: enum(LOGIN, NOTE, CARD, IDENTITY) = default",
                 "records[].name: String",
                 "records[].fields: Map<String, String> = default",
                 "records[].comment: String = default",

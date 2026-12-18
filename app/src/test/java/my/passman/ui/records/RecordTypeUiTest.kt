@@ -19,8 +19,51 @@ class RecordTypeUiTest {
     }
 
     @Test
+    fun summary_card_showsOnlyLastDigits() {
+        val record = record(RecordType.CARD, RecordField.CARDHOLDER to "ANNA P", RecordField.NUMBER to "4111111111114242")
+
+        assertEquals(
+            listOf(SummaryLine(RecordField.CARDHOLDER, "ANNA P"), SummaryLine(RecordField.NUMBER, "**** 4242", masked = true)),
+            RecordTypeUi.summary(record),
+        )
+    }
+
+    @Test
+    fun summary_note_hidesTextAndCapsStars() {
+        val record = record(RecordType.NOTE, RecordField.TEXT to "x".repeat(100))
+
+        assertEquals(listOf(SummaryLine(RecordField.TEXT, "*".repeat(24), masked = true)), RecordTypeUi.summary(record))
+    }
+
+    @Test
+    fun summary_identity_fallsBackToPhoneAndShowsFirstLineOnly() {
+        val record = record(RecordType.IDENTITY, RecordField.FULL_NAME to "Anna\nPetrova", RecordField.PHONE to "+48 600 100 200")
+
+        assertEquals(
+            listOf(SummaryLine(RecordField.FULL_NAME, "Anna"), SummaryLine(RecordField.PHONE, "+48 600 100 200")),
+            RecordTypeUi.summary(record),
+        )
+    }
+
+    @Test
+    fun summary_identity_prefersTheDocumentNumberByItsLastDigits() {
+        val record =
+            record(
+                RecordType.IDENTITY,
+                RecordField.FULL_NAME to "Anna Nowak",
+                RecordField.NUMBER to "ABA 123456",
+                RecordField.EMAIL to "a@b.pl",
+            )
+
+        assertEquals(
+            listOf(SummaryLine(RecordField.FULL_NAME, "Anna Nowak"), SummaryLine(RecordField.NUMBER, "**** 3456", masked = true)),
+            RecordTypeUi.summary(record),
+        )
+    }
+
+    @Test
     fun summary_leavesOutBlankFields() {
-        assertEquals(emptyList<SummaryLine>(), RecordTypeUi.summary(record(RecordType.LOGIN)))
+        assertEquals(emptyList<SummaryLine>(), RecordTypeUi.summary(record(RecordType.IDENTITY)))
     }
 
     @Test

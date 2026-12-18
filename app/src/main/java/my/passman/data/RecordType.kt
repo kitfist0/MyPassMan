@@ -18,6 +18,41 @@ enum class RecordType(
             ),
         copyField = RecordField.PASSWORD,
     ),
+    NOTE(
+        fields = listOf(FieldSpec(RecordField.TEXT, FieldKind.SECRET_TEXT, required = true)),
+        copyField = RecordField.TEXT,
+    ),
+    CARD(
+        fields =
+            listOf(
+                FieldSpec(RecordField.CARDHOLDER, FieldKind.TEXT, searchable = true),
+                FieldSpec(RecordField.NUMBER, FieldKind.CARD_NUMBER, required = true),
+                FieldSpec(RecordField.EXPIRY, FieldKind.EXPIRY),
+                FieldSpec(RecordField.CVV, FieldKind.PIN),
+                FieldSpec(RecordField.PIN, FieldKind.PIN),
+            ),
+        copyField = RecordField.NUMBER,
+    ),
+
+    /**
+     * A person, with an identity document if any: one record per document (passport, ID card,
+     * driving licence...) or a profile with contact details alone, so only the name is required.
+     */
+    IDENTITY(
+        fields =
+            listOf(
+                FieldSpec(RecordField.FULL_NAME, FieldKind.TEXT, required = true, searchable = true),
+                FieldSpec(RecordField.NUMBER, FieldKind.TEXT),
+                FieldSpec(RecordField.ISSUED_BY, FieldKind.MULTILINE, searchable = true),
+                FieldSpec(RecordField.ISSUE_DATE, FieldKind.DATE),
+                FieldSpec(RecordField.EXPIRY_DATE, FieldKind.DATE),
+                FieldSpec(RecordField.BIRTH_DATE, FieldKind.DATE),
+                FieldSpec(RecordField.EMAIL, FieldKind.EMAIL, searchable = true),
+                FieldSpec(RecordField.PHONE, FieldKind.PHONE, searchable = true),
+                FieldSpec(RecordField.ADDRESS, FieldKind.MULTILINE, searchable = true),
+            ),
+        copyField = RecordField.NUMBER,
+    ),
 }
 
 /** One field of a [RecordType]: its [key] in [Record.fields] and how it is entered and shown. */
@@ -33,10 +68,29 @@ data class FieldSpec(
 enum class FieldKind(
     /** Hidden until revealed, and copied as sensitive. */
     val concealed: Boolean = false,
+    val multiline: Boolean = false,
 ) {
     TEXT,
+    MULTILINE(multiline = true),
     PASSWORD(concealed = true),
+
+    /** A secure note's text: several lines, hidden until revealed. */
+    SECRET_TEXT(concealed = true, multiline = true),
     URL,
+    EMAIL,
+    PHONE,
+
+    /** Digits only, hidden until revealed. */
+    CARD_NUMBER(concealed = true),
+
+    /** MM/YY. */
+    EXPIRY,
+
+    /** A short code (CVV, PIN): digits only, hidden until revealed. */
+    PIN(concealed = true),
+
+    /** DD.MM.YYYY. */
+    DATE,
 }
 
 /** Keys of [Record.fields]. They are stored in the vault and in backups: don't rename them. */
@@ -44,7 +98,51 @@ object RecordField {
     const val USERNAME = "username"
     const val PASSWORD = "password"
     const val WEBSITE = "website"
+    const val TEXT = "text"
+    const val CARDHOLDER = "cardholder"
+    const val NUMBER = "number"
+    const val EXPIRY = "expiry"
+    const val CVV = "cvv"
+    const val PIN = "pin"
+    const val FULL_NAME = "fullName"
+    const val BIRTH_DATE = "birthDate"
+    const val EMAIL = "email"
+    const val PHONE = "phone"
+    const val ADDRESS = "address"
+    const val ISSUED_BY = "issuedBy"
+    const val ISSUE_DATE = "issueDate"
+    const val EXPIRY_DATE = "expiryDate"
 }
 
-/** [input] as the field keeps it: on one line. */
-fun FieldKind.normalize(input: String): String = input.replace("\n", "")
+/**
+ * [input] as the field keeps it: one line unless [FieldKind.multiline], digits only for card
+ * numbers and codes, and dates and expiry formatted as they are typed.
+ */
+fun FieldKind.normalize(input: String): String =
+    when (this) {
+        FieldKind.CARD_NUMBER -> input.digits(CARD_NUMBER_DIGITS)
+        FieldKind.PIN -> input.digits(PIN_DIGITS)
+        FieldKind.EXPIRY -> input.digits(EXPIRY_DIGITS).grouped(2)
+        FieldKind.DATE -> input.digits(DATE_DIGITS).grouped(2, 2)
+        else -> if (multiline) input else input.replace("\n", "")
+    }
+
+private fun String.digits(max: Int) = filter(Char::isDigit).take(max)
+
+/** "MM/YY" from "MMYY", "DD.MM.YYYY" from "DDMMYYYY": a separator after each of [groups], as far as typed. */
+private fun String.grouped(vararg groups: Int): String {
+    val separator = if (groups.size == 1) '/' else '.'
+    val builder = StringBuilder()
+    var start = 0
+    for (size in groups) {
+        if (length <= start + size) break
+        builder.append(substring(start, start + size)).append(separator)
+        start += size
+    }
+    return builder.append(substring(start)).toString()
+}
+
+private const val CARD_NUMBER_DIGITS = 19
+private const val PIN_DIGITS = 8
+private const val EXPIRY_DIGITS = 4
+private const val DATE_DIGITS = 8

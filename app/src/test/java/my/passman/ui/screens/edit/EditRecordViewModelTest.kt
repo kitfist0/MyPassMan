@@ -449,4 +449,126 @@ class EditRecordViewModelTest {
                 assertTrue(vm.exitRequested())
             }
     }
+
+    @Nested
+    inner class TypedRecords {
+        private val card =
+            Record(
+                id = 9,
+                uuid = "card-uuid",
+                created = 1_000,
+                modified = 2_000,
+                type = RecordType.CARD,
+                name = "Visa",
+                fields = mapOf(RecordField.NUMBER to "4111111111111111", RecordField.EXPIRY to "12/27"),
+            )
+
+        private fun TestScope.newRecord(type: RecordType) =
+            EditRecordViewModel(recordRepository, tagRepository, eventBus, null, type).also { advanceUntilIdle() }
+
+        @Test
+        fun newRecord_hasTheTypePicked() =
+            runTest {
+                assertEquals(RecordType.IDENTITY, newRecord(RecordType.IDENTITY).uiState.value.type)
+            }
+
+        @Test
+        fun canSave_needsTheTypesRequiredField() =
+            runTest {
+                val vm = newRecord(RecordType.CARD)
+                vm.onNameChange("Visa")
+                vm.onFieldChange(RecordField.CARDHOLDER, "ANNA")
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.NUMBER, "4111")
+                assertTrue(vm.uiState.value.canSave)
+            }
+
+        @Test
+        fun identity_canBeSavedWithItsFullName() =
+            runTest {
+                val vm = newRecord(RecordType.IDENTITY)
+                vm.onNameChange("Me")
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.FULL_NAME, "Anna Petrova")
+                assertTrue(vm.uiState.value.canSave)
+            }
+
+        @Test
+        fun onFieldChange_normalizesByKindAndIgnoresOtherTypesFields() =
+            runTest {
+                val vm = newRecord(RecordType.CARD)
+
+                vm.onFieldChange(RecordField.NUMBER, "4111 1111")
+                vm.onFieldChange(RecordField.EXPIRY, "1227")
+                vm.onFieldChange(RecordField.PASSWORD, "not a card field")
+
+                assertEquals(mapOf(RecordField.NUMBER to "41111111", RecordField.EXPIRY to "12/27"), vm.uiState.value.fields)
+            }
+
+        @Test
+        fun save_keepsTypeAndDropsBlankFields() =
+            runTest {
+                val saved = slot<Record>()
+                coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
+                val vm = newRecord(RecordType.NOTE)
+                vm.onNameChange("Wi-Fi")
+                vm.onFieldChange(RecordField.TEXT, "  ssid: home\npass: 42  ")
+
+                vm.save()
+                advanceUntilIdle()
+
+                assertEquals(RecordType.NOTE, saved.captured.type)
+                assertEquals(mapOf(RecordField.TEXT to "  ssid: home\npass: 42  "), saved.captured.fields, "hidden text is kept verbatim")
+            }
+
+        @Test
+        fun save_trimsVisibleFields() =
+            runTest {
+                val saved = slot<Record>()
+                coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
+                val vm = newRecord(RecordType.IDENTITY)
+                vm.onNameChange("ID card")
+                vm.onFieldChange(RecordField.FULL_NAME, " Anna Nowak ")
+                vm.onFieldChange(RecordField.NUMBER, " ABA 123456 ")
+                vm.onFieldChange(RecordField.ISSUED_BY, "   ")
+
+                vm.save()
+                advanceUntilIdle()
+
+                assertEquals(mapOf(RecordField.FULL_NAME to "Anna Nowak", RecordField.NUMBER to "ABA 123456"), saved.captured.fields)
+            }
+
+        @Test
+        fun existingRecord_keepsItsTypeAndTracksFieldChanges() =
+            runTest {
+                coEvery { recordRepository.getRecordById(card.id) } returns Result.success(card)
+                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, card.id, RecordType.LOGIN)
+                advanceUntilIdle()
+
+                assertEquals(RecordType.CARD, vm.uiState.value.type)
+                assertEquals(card.fields, vm.uiState.value.fields)
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.CVV, "123")
+                assertTrue(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.CVV, "")
+                assertFalse(vm.uiState.value.canSave, "a field cleared again is no change")
+            }
+
+        @Test
+        fun toggleFieldVisibility_revealsOneFieldAtATime() =
+            runTest {
+                val vm = newRecord(RecordType.CARD)
+
+                vm.toggleFieldVisibility(RecordField.NUMBER)
+                assertEquals(setOf(RecordField.NUMBER), vm.uiState.value.revealedFields)
+
+                vm.toggleFieldVisibility(RecordField.CVV)
+                vm.toggleFieldVisibility(RecordField.NUMBER)
+                assertEquals(setOf(RecordField.CVV), vm.uiState.value.revealedFields)
+            }
+    }
 }

@@ -7,9 +7,37 @@ import org.junit.jupiter.api.Test
 
 class RecordTypeTest {
     @Test
-    fun normalize_keepsFieldsOnOneLine() {
+    fun normalize_keepsDigitsOnlyForNumbersAndCodes() {
+        assertEquals("4111111111111111", FieldKind.CARD_NUMBER.normalize("4111 1111-1111 1111"))
+        assertEquals("1234567890123456789", FieldKind.CARD_NUMBER.normalize("12345678901234567890"))
+        assertEquals("123", FieldKind.PIN.normalize("1a2 3"))
+    }
+
+    @Test
+    fun normalize_formatsExpiryAsTyped() {
+        assertEquals("1", FieldKind.EXPIRY.normalize("1"))
+        assertEquals("12", FieldKind.EXPIRY.normalize("12"))
+        assertEquals("12/2", FieldKind.EXPIRY.normalize("122"))
+        assertEquals("12/27", FieldKind.EXPIRY.normalize("12/27"))
+        assertEquals("12/27", FieldKind.EXPIRY.normalize("12/275"))
+        // Deleting the separator's digit takes the separator with it.
+        assertEquals("12", FieldKind.EXPIRY.normalize("12/"))
+    }
+
+    @Test
+    fun normalize_formatsDateAsTyped() {
+        assertEquals("01", FieldKind.DATE.normalize("01"))
+        assertEquals("01.0", FieldKind.DATE.normalize("010"))
+        assertEquals("01.02.2", FieldKind.DATE.normalize("01022"))
+        assertEquals("01.02.2024", FieldKind.DATE.normalize("01.02.20245"))
+    }
+
+    @Test
+    fun normalize_keepsLineBreaksOnlyInMultilineFields() {
         assertEquals("ab", FieldKind.TEXT.normalize("a\nb"))
         assertEquals("ab", FieldKind.PASSWORD.normalize("a\nb"))
+        assertEquals("a\nb", FieldKind.MULTILINE.normalize("a\nb"))
+        assertEquals("a\nb", FieldKind.SECRET_TEXT.normalize("a\nb"))
         assertEquals(" a b ", FieldKind.TEXT.normalize(" a b "))
     }
 
@@ -23,13 +51,23 @@ class RecordTypeTest {
     }
 
     @Test
-    fun matches_lookIntoNameAndComment() {
-        val login = Record.ofLogin(uuid = "u", created = 1, modified = 1, name = "Mail", comment = "work account")
+    fun loginAccessors_areEmptyForOtherTypes() {
+        val card = card(fields = mapOf(RecordField.PASSWORD to "x", RecordField.WEBSITE to "y"))
 
-        assertTrue(login.matches("MAIL"))
-        assertTrue(login.matches("work"))
-        assertTrue(login.matches("  "))
-        assertFalse(login.matches("bank"))
+        assertEquals("", card.secret)
+        assertEquals("", card.website)
+        assertEquals("", card.login)
+    }
+
+    @Test
+    fun matches_lookIntoNameCommentAndSearchableFields() {
+        val card = card(fields = mapOf(RecordField.CARDHOLDER to "Anna Petrova", RecordField.NUMBER to "4111111111111111"))
+
+        assertTrue(card.matches("visa"))
+        assertTrue(card.matches("PETROVA"))
+        assertTrue(card.matches("salary"))
+        assertTrue(card.matches("  "))
+        assertFalse(card.matches("4111"), "hidden fields are never searched")
     }
 
     @Test
@@ -69,9 +107,12 @@ class RecordTypeTest {
     @Test
     fun converters_roundTripFields() {
         val converters = RecordConverters()
-        val fields = mapOf(RecordField.USERNAME to "line 1\nline \"2\"", RecordField.PASSWORD to "№ 12")
+        val fields = mapOf(RecordField.TEXT to "line 1\nline \"2\"", RecordField.NUMBER to "№ 12")
 
         assertEquals(fields, converters.jsonToFields(converters.fieldsToJson(fields)))
         assertEquals(emptyMap<String, String>(), converters.jsonToFields(converters.fieldsToJson(emptyMap())))
     }
+
+    private fun card(fields: Map<String, String>) =
+        Record(uuid = "c", created = 1, modified = 1, type = RecordType.CARD, name = "Visa", fields = fields, comment = "salary")
 }

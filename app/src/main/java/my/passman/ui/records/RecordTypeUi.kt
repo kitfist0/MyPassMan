@@ -1,14 +1,47 @@
 package my.passman.ui.records
 
 import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.ui.graphics.vector.ImageVector
 import my.passman.R
+import my.passman.data.FieldKind
 import my.passman.data.Record
 import my.passman.data.RecordField
 import my.passman.data.RecordType
 
 /** How record types and their fields are named and shown. */
 object RecordTypeUi {
-    /** A field's label. */
+    @StringRes
+    fun label(type: RecordType): Int =
+        when (type) {
+            RecordType.LOGIN -> R.string.record_type_login
+            RecordType.NOTE -> R.string.record_type_note
+            RecordType.CARD -> R.string.record_type_card
+            RecordType.IDENTITY -> R.string.record_type_identity
+        }
+
+    @StringRes
+    fun newTitle(type: RecordType): Int =
+        when (type) {
+            RecordType.LOGIN -> R.string.new_record_login
+            RecordType.NOTE -> R.string.new_record_note
+            RecordType.CARD -> R.string.new_record_card
+            RecordType.IDENTITY -> R.string.new_record_identity
+        }
+
+    fun icon(type: RecordType): ImageVector =
+        when (type) {
+            RecordType.LOGIN -> Icons.Outlined.Key
+            RecordType.NOTE -> Icons.Outlined.EditNote
+            RecordType.CARD -> Icons.Outlined.CreditCard
+            RecordType.IDENTITY -> Icons.Outlined.Badge
+        }
+
+    /** A field's label; the same key can read differently by type (a card's number is not a document's). */
     @StringRes
     fun fieldLabel(
         type: RecordType,
@@ -18,18 +51,44 @@ object RecordTypeUi {
             RecordField.USERNAME -> R.string.label_login
             RecordField.PASSWORD -> R.string.label_secret
             RecordField.WEBSITE -> R.string.label_website
+            RecordField.TEXT -> R.string.label_note_text
+            RecordField.CARDHOLDER -> R.string.label_cardholder
+            RecordField.NUMBER -> if (type == RecordType.CARD) R.string.label_card_number else R.string.label_document_number
+            RecordField.EXPIRY -> R.string.label_card_expiry
+            RecordField.CVV -> R.string.label_cvv
+            RecordField.PIN -> R.string.label_pin
+            RecordField.FULL_NAME -> R.string.label_full_name
+            RecordField.BIRTH_DATE -> R.string.label_birth_date
+            RecordField.EMAIL -> R.string.label_email
+            RecordField.PHONE -> R.string.label_phone
+            RecordField.ADDRESS -> R.string.label_address
+            RecordField.ISSUED_BY -> R.string.label_issued_by
+            RecordField.ISSUE_DATE -> R.string.label_issue_date
+            RecordField.EXPIRY_DATE -> R.string.label_valid_until
             else -> error("No label for field $key")
+        }
+
+    /** What the empty field shows how to type, if anything. */
+    @StringRes
+    fun placeholder(kind: FieldKind): Int? =
+        when (kind) {
+            FieldKind.EXPIRY -> R.string.placeholder_expiry
+            FieldKind.DATE -> R.string.placeholder_date
+            else -> null
         }
 
     /** One line of a record's card in the list: the field it shows, and its text there. */
     data class SummaryLine(
         val key: String,
         val text: String,
-        /** Shown hidden, as stars. */
+        /** Shown hidden: as stars, or a number by its last digits. */
         val masked: Boolean = false,
     )
 
-    /** What a record's card shows under its name: the login in plain text, the password as stars. */
+    /**
+     * What a record's card shows under its name: up to two lines, the first in plain text, the
+     * second hidden (a password as stars, a number by its last digits) unless it is harmless.
+     */
     fun summary(record: Record): List<SummaryLine> {
         fun plain(key: String) = record.field(key).takeIf { it.isNotBlank() }?.let { SummaryLine(key, it.lineSequence().first()) }
 
@@ -40,10 +99,21 @@ object RecordTypeUi {
                     it.isNotEmpty()
                 }?.let { SummaryLine(key, "*".repeat(minOf(it.length, MAX_STARS)), masked = true) }
 
+        fun lastDigits(key: String) =
+            record.field(key).takeIf { it.isNotEmpty() }?.let { SummaryLine(key, "**** " + it.takeLast(VISIBLE_DIGITS), masked = true) }
+
         return when (record.type) {
             RecordType.LOGIN -> listOfNotNull(plain(RecordField.USERNAME), stars(RecordField.PASSWORD))
+            RecordType.NOTE -> listOfNotNull(stars(RecordField.TEXT))
+            RecordType.CARD -> listOfNotNull(plain(RecordField.CARDHOLDER), lastDigits(RecordField.NUMBER))
+            RecordType.IDENTITY ->
+                listOfNotNull(
+                    plain(RecordField.FULL_NAME),
+                    lastDigits(RecordField.NUMBER) ?: plain(RecordField.EMAIL) ?: plain(RecordField.PHONE),
+                )
         }
     }
 
     private const val MAX_STARS = 24
+    private const val VISIBLE_DIGITS = 4
 }

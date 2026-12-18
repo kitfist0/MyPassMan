@@ -122,7 +122,7 @@ fun SharedTransitionScope.RecordsListDetail(
                         sharedTransitionScope = scope,
                         animatedVisibilityScope = this,
                         selectedRecordId = openRecord?.recordId.takeIf { isTwoPane },
-                        onAddRecord = { open(Screen.Edit(null)) },
+                        onAddRecord = { type -> open(Screen.Edit(null, newRecordType = type)) },
                         onEditRecord = { id ->
                             if (!isTwoPane || openRecord?.recordId != id) open(Screen.Edit(id))
                         },
