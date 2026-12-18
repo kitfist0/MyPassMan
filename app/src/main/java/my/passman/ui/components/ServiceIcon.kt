@@ -2,6 +2,7 @@ package my.passman.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.Image
+import coil3.PlatformContext
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -29,23 +31,47 @@ import my.passman.favicon.ServiceDomains
 import my.passman.ui.theme.LocalDarkTheme
 
 /**
- * The service's icon, or the first letter of [name] until there is one (no known domain,
- * offline, no icon for the site). An icon with a background of its own fills the tile; a mark on
- * transparency gets a light backdrop and room around it (see [IconBackdrop]).
+ * The service's icon, or [placeholder] until there is one (no known domain, offline, no icon for
+ * the site): by default the first letter of [name]. An icon with a background of its own fills
+ * the tile; a mark on transparency gets a light backdrop and room around it (see [IconBackdrop]).
+ * [badge], if any, sits on the tile's bottom end corner while the icon is shown, to tell what
+ * kind of record the service's icon stands for.
  */
 @Composable
 fun ServiceIcon(
     name: String,
     website: String,
     modifier: Modifier = Modifier,
+    placeholder: @Composable () -> Unit = { LetterIcon(name) },
+    badge: (@Composable () -> Unit)? = null,
 ) {
     val domain = ServiceDomains.of(name, website)
     val context = LocalPlatformContext.current
     val lightBackdrop = if (LocalDarkTheme.current) DARK_THEME_ICON_BACKGROUND else Color.White
-    // Null until the icon has loaded: the letter shows until then.
+    // Null until the icon has loaded: the placeholder shows until then.
     var backdrop by remember(domain) { mutableStateOf<IconBackdrop?>(null) }
-    Box(modifier = modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
-        if (backdrop == null) LetterIcon(name)
+    // Unclipped, so that the badge can stick out of the tile's corner.
+    Box(modifier = modifier.size(40.dp)) {
+        ServiceIconTile(domain = domain, context = context, lightBackdrop = lightBackdrop, backdrop = backdrop, placeholder = placeholder) {
+            backdrop = it
+        }
+        if (badge != null && backdrop != null) {
+            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = BADGE_OVERHANG, y = BADGE_OVERHANG)) { badge() }
+        }
+    }
+}
+
+@Composable
+private fun ServiceIconTile(
+    domain: String?,
+    context: PlatformContext,
+    lightBackdrop: Color,
+    backdrop: IconBackdrop?,
+    placeholder: @Composable () -> Unit,
+    onBackdrop: (IconBackdrop?) -> Unit,
+) {
+    Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
+        if (backdrop == null) placeholder()
         if (domain != null) {
             val request =
                 remember(domain) {
@@ -59,15 +85,15 @@ fun ServiceIcon(
             AsyncImage(
                 model = request,
                 contentDescription = null,
-                onSuccess = { state -> backdrop = state.result.image.backdrop() },
-                onError = { backdrop = null },
+                onSuccess = { state -> onBackdrop(state.result.image.backdrop()) },
+                onError = { onBackdrop(null) },
                 modifier =
                     Modifier
                         .matchParentSize()
                         .then(
-                            when (val current = backdrop) {
+                            when (backdrop) {
                                 null -> Modifier
-                                is IconBackdrop.Own -> Modifier.background(Color(current.argb))
+                                is IconBackdrop.Own -> Modifier.background(Color(backdrop.argb))
                                 IconBackdrop.Light -> Modifier.background(lightBackdrop).padding(6.dp)
                             },
                         ),
@@ -88,6 +114,9 @@ private fun Image.backdrop(): IconBackdrop {
  * the dark theme's colors.
  */
 private val DARK_THEME_ICON_BACKGROUND = Color(0xFFE6E6E6)
+
+/** How far a badge sticks out of the tile's corner. */
+private val BADGE_OVERHANG = 4.dp
 
 @Composable
 private fun LetterIcon(name: String) {
