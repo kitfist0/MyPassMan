@@ -19,9 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +32,7 @@ import my.passman.data.FieldKind
 import my.passman.data.FieldSpec
 import my.passman.data.RecordField
 import my.passman.data.RecordType
+import my.passman.data.normalize
 import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.TagColorDot
 import my.passman.ui.components.dialogWidth
@@ -121,7 +124,7 @@ fun EditRecordScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(stringResource(if (isNewRecord) R.string.new_record else R.string.edit_record))
+                    Text(stringResource(if (isNewRecord) RecordTypeUi.newTitle(state.type) else RecordTypeUi.label(state.type)))
                 },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.onBackPressed() }) {
@@ -347,20 +350,31 @@ private fun RecordFieldInput(
             else -> stringResource(R.string.field_copied, label)
         }
     val hidden = kind.concealed && !revealed
+    val placeholder = if (kind == FieldKind.URL) "example.com" else RecordTypeUi.placeholder(kind)?.let { stringResource(it) }
+    // Kept here, with the cursor: when formatting changes what was typed ("092" into "09/2"),
+    // the cursor goes after it, not where the typed text would have put it.
+    var input by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (input.text != value) input = TextFieldValue(value, TextRange(value.length))
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = input,
+        onValueChange = { typed ->
+            val normalized = kind.normalize(typed.text)
+            input = if (normalized == typed.text) typed else TextFieldValue(normalized, TextRange(normalized.length))
+            onValueChange(normalized)
+        },
         label = { Text(label) },
-        placeholder = if (kind == FieldKind.URL) ({ Text("example.com") }) else null,
+        placeholder = placeholder?.let { { Text(it) } },
         modifier = modifier.fillMaxWidth(),
         visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions =
             KeyboardOptions(
                 keyboardType = kind.keyboardType(hidden),
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Next,
+                autoCorrectEnabled = kind == FieldKind.MULTILINE,
+                imeAction = if (kind.multiline) ImeAction.Default else ImeAction.Next,
             ),
-        singleLine = true,
+        // Hidden text is drawn as dots on one line, so a hidden note shows its lines only when revealed.
+        singleLine = !kind.multiline || hidden,
+        minLines = if (kind.multiline && !hidden) MULTILINE_MIN_LINES else 1,
         trailingIcon = {
             Row {
                 if (kind.concealed) {
@@ -393,7 +407,12 @@ private fun RecordFieldInput(
 
 private fun FieldKind.keyboardType(hidden: Boolean): KeyboardType =
     when (this) {
-        FieldKind.PASSWORD -> if (hidden) KeyboardType.Password else KeyboardType.Text
+        FieldKind.PASSWORD, FieldKind.SECRET_TEXT -> if (hidden) KeyboardType.Password else KeyboardType.Text
         FieldKind.URL -> KeyboardType.Uri
-        FieldKind.TEXT -> KeyboardType.Text
+        FieldKind.EMAIL -> KeyboardType.Email
+        FieldKind.PHONE -> KeyboardType.Phone
+        FieldKind.CARD_NUMBER, FieldKind.PIN, FieldKind.EXPIRY, FieldKind.DATE -> KeyboardType.Number
+        FieldKind.TEXT, FieldKind.MULTILINE -> KeyboardType.Text
     }
+
+private const val MULTILINE_MIN_LINES = 3

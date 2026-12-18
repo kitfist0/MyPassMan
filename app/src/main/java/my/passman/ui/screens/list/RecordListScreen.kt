@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -41,17 +43,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.Record
 import my.passman.data.RecordField
+import my.passman.data.RecordType
 import my.passman.data.Tag
 import my.passman.data.TagColor
-import my.passman.data.website
 import my.passman.ui.components.HintBanner
-import my.passman.ui.components.ServiceIcon
 import my.passman.ui.components.TagColorDot
+import my.passman.ui.records.RecordIcon
 import my.passman.ui.records.RecordTypeUi
 import my.passman.ui.theme.scheme
 import my.passman.util.ClipboardUtils
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun RecordListScreen(
     viewModel: RecordListViewModel,
@@ -59,7 +61,8 @@ fun RecordListScreen(
     animatedVisibilityScope: AnimatedVisibilityScope,
     /** The record open next to the list, highlighted; null when the record would cover the list. */
     selectedRecordId: Long?,
-    onAddRecord: () -> Unit,
+    /** Opens a new record of the type picked. */
+    onAddRecord: (RecordType) -> Unit,
     onEditRecord: (Long) -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
@@ -67,6 +70,17 @@ fun RecordListScreen(
     val searchFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val activity = LocalActivity.current
+    var showTypePicker by rememberSaveable { mutableStateOf(false) }
+
+    if (showTypePicker) {
+        RecordTypePicker(
+            onPick = { type ->
+                showTypePicker = false
+                onAddRecord(type)
+            },
+            onDismiss = { showTypePicker = false },
+        )
+    }
 
     fun closeSearch() {
         focusManager.clearFocus()
@@ -253,12 +267,7 @@ fun RecordListScreen(
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             isSelected = item.record.id == selectedRecordId,
-                            serviceIcon = {
-                                ServiceIcon(
-                                    name = item.record.name,
-                                    website = item.record.website,
-                                )
-                            },
+                            serviceIcon = { RecordIcon(item.record) },
                             onClick = {
                                 // Next to the list, the search field stays on screen: without this
                                 // its keyboard would cover the record that just opened.
@@ -327,7 +336,7 @@ fun RecordListScreen(
                     FloatingActionButton(
                         onClick = {
                             focusManager.clearFocus()
-                            onAddRecord()
+                            showTypePicker = true
                         },
                     ) {
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_description))
@@ -392,7 +401,7 @@ fun RecordCard(
 ) {
     val context = LocalContext.current
     // What a long press copies: a login's password, a card's number, a note's text...
-    val copyKey = record.type.copyField
+    val copyKey = record.type.copyField?.takeIf { record.field(it).isNotEmpty() }
     val copyLabel = copyKey?.let { stringResource(RecordTypeUi.fieldLabel(record.type, it)) }
     val copiedToast =
         when {
@@ -538,4 +547,29 @@ private fun RecordTagChip(
         // A colored fill is its own outline; only the uncolored chip keeps the border.
         border = if (tag.color == TagColor.DEFAULT) SuggestionChipDefaults.suggestionChipBorder(true) else null,
     )
+}
+
+/** What a new record will be: picked from a sheet when adding one. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecordTypePicker(
+    onPick: (RecordType) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = stringResource(R.string.add_record_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        RecordType.entries.forEach { type ->
+            ListItem(
+                headlineContent = { Text(stringResource(RecordTypeUi.label(type))) },
+                leadingContent = { Icon(RecordTypeUi.icon(type), contentDescription = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { onPick(type) }.padding(horizontal = 8.dp),
+            )
+        }
+        Spacer(modifier = Modifier.navigationBarsPadding().height(16.dp))
+    }
 }

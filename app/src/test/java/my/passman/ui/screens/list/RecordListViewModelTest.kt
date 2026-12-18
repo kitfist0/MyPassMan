@@ -17,7 +17,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import my.passman.data.Record
+import my.passman.data.RecordField
 import my.passman.data.RecordRepository
+import my.passman.data.RecordType
 import my.passman.data.RecordWithTag
 import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
@@ -218,6 +220,35 @@ class RecordListViewModelTest {
 
                 assertEquals("john", vm.uiState.value.searchQuery)
                 assertEquals(listOf("bank", "Mail"), vm.names())
+            }
+
+        @Test
+        fun query_findsOtherTypesByTheirFieldsButNeverByHiddenOnes() =
+            runTest {
+                val card =
+                    RecordWithTag(
+                        record =
+                            Record(
+                                id = 4,
+                                uuid = "uuid-4",
+                                created = 1,
+                                modified = 1,
+                                type = RecordType.CARD,
+                                name = "Visa",
+                                fields = mapOf(RecordField.CARDHOLDER to "JOHN DOE", RecordField.NUMBER to "4111111111111111"),
+                            ),
+                        tag = null,
+                    )
+                records.value = listOf(bank, card)
+                val vm = viewModel()
+
+                vm.updateSearchQuery("doe")
+                advanceUntilIdle()
+                assertEquals(listOf("Visa"), vm.names())
+
+                vm.updateSearchQuery("4111")
+                advanceUntilIdle()
+                assertEquals(emptyList<String>(), vm.names())
             }
 
         @Test
