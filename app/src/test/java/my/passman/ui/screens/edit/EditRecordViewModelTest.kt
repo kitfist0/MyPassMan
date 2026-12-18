@@ -469,7 +469,7 @@ class EditRecordViewModelTest {
         @Test
         fun newRecord_hasTheTypePicked() =
             runTest {
-                assertEquals(RecordType.IDENTITY, newRecord(RecordType.IDENTITY).uiState.value.type)
+                assertEquals(RecordType.DOCUMENT, newRecord(RecordType.DOCUMENT).uiState.value.type)
             }
 
         @Test
@@ -485,9 +485,9 @@ class EditRecordViewModelTest {
             }
 
         @Test
-        fun identity_canBeSavedWithItsFullName() =
+        fun document_canBeSavedWithItsFullName() =
             runTest {
-                val vm = newRecord(RecordType.IDENTITY)
+                val vm = newRecord(RecordType.DOCUMENT)
                 vm.onNameChange("Me")
                 assertFalse(vm.uiState.value.canSave)
 
@@ -549,7 +549,7 @@ class EditRecordViewModelTest {
             runTest {
                 val saved = slot<Record>()
                 coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
-                val vm = newRecord(RecordType.IDENTITY)
+                val vm = newRecord(RecordType.DOCUMENT)
                 vm.onNameChange("ID card")
                 vm.onFieldChange(RecordField.FULL_NAME, " Anna Nowak ")
                 vm.onFieldChange(RecordField.NUMBER, " ABA 123456 ")

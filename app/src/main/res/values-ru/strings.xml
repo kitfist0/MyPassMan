@@ -66,13 +66,13 @@
     <string name="record_type_note">Заметка</string>
     <string name="record_type_card">Банковская карта</string>
     <string name="record_type_bank_account">Банковский счёт</string>
-    <string name="record_type_identity">Личные данные</string>
+    <string name="record_type_document">Документ</string>
     <string name="record_type_wifi">Wi-Fi</string>
     <string name="new_record_login">Новый логин</string>
     <string name="new_record_note">Новая заметка</string>
     <string name="new_record_card">Новая карта</string>
     <string name="new_record_bank_account">Новый счёт</string>
-    <string name="new_record_identity">Новые личные данные</string>
+    <string name="new_record_document">Новый документ</string>
     <string name="new_record_wifi">Новая сеть Wi-Fi</string>
     <string name="add_record_title">Что добавить</string>
     <string name="label_note_text">Текст заметки</string>

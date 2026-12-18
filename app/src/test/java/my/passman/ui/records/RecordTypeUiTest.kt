@@ -36,8 +36,8 @@ class RecordTypeUiTest {
     }
 
     @Test
-    fun summary_identity_fallsBackToPhoneAndShowsFirstLineOnly() {
-        val record = record(RecordType.IDENTITY, RecordField.FULL_NAME to "Anna\nPetrova", RecordField.PHONE to "+48 600 100 200")
+    fun summary_document_fallsBackToPhoneAndShowsFirstLineOnly() {
+        val record = record(RecordType.DOCUMENT, RecordField.FULL_NAME to "Anna\nPetrova", RecordField.PHONE to "+48 600 100 200")
 
         assertEquals(
             listOf(SummaryLine(RecordField.FULL_NAME, "Anna"), SummaryLine(RecordField.PHONE, "+48 600 100 200")),
@@ -46,10 +46,10 @@ class RecordTypeUiTest {
     }
 
     @Test
-    fun summary_identity_prefersTheDocumentNumberByItsLastDigits() {
+    fun summary_document_prefersTheDocumentNumberByItsLastDigits() {
         val record =
             record(
-                RecordType.IDENTITY,
+                RecordType.DOCUMENT,
                 RecordField.FULL_NAME to "Anna Nowak",
                 RecordField.NUMBER to "ABA 123456",
                 RecordField.EMAIL to "a@b.pl",
@@ -88,7 +88,7 @@ class RecordTypeUiTest {
 
     @Test
     fun summary_leavesOutBlankFields() {
-        assertEquals(emptyList<SummaryLine>(), RecordTypeUi.summary(record(RecordType.IDENTITY)))
+        assertEquals(emptyList<SummaryLine>(), RecordTypeUi.summary(record(RecordType.DOCUMENT)))
     }
 
     @Test
