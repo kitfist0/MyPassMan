@@ -24,7 +24,7 @@ object RecordTypeUi {
             RecordType.NOTE -> R.string.record_type_note
             RecordType.CARD -> R.string.record_type_card
             RecordType.BANK_ACCOUNT -> R.string.record_type_bank_account
-            RecordType.IDENTITY -> R.string.record_type_identity
+            RecordType.DOCUMENT -> R.string.record_type_document
             RecordType.WIFI -> R.string.record_type_wifi
         }
 
@@ -35,7 +35,7 @@ object RecordTypeUi {
             RecordType.NOTE -> R.string.new_record_note
             RecordType.CARD -> R.string.new_record_card
             RecordType.BANK_ACCOUNT -> R.string.new_record_bank_account
-            RecordType.IDENTITY -> R.string.new_record_identity
+            RecordType.DOCUMENT -> R.string.new_record_document
             RecordType.WIFI -> R.string.new_record_wifi
         }
 
@@ -45,7 +45,7 @@ object RecordTypeUi {
             RecordType.NOTE -> Icons.AutoMirrored.Outlined.TextSnippet
             RecordType.CARD -> Icons.Outlined.CreditCard
             RecordType.BANK_ACCOUNT -> Icons.Outlined.AccountBalance
-            RecordType.IDENTITY -> Icons.Outlined.Badge
+            RecordType.DOCUMENT -> Icons.Outlined.Badge
             RecordType.WIFI -> Icons.Outlined.Wifi
         }
 
@@ -119,7 +119,7 @@ object RecordTypeUi {
             RecordType.NOTE -> listOfNotNull(stars(RecordField.TEXT))
             RecordType.CARD -> listOfNotNull(plain(RecordField.CARDHOLDER), lastDigits(RecordField.NUMBER))
             RecordType.BANK_ACCOUNT -> listOfNotNull(plain(RecordField.ACCOUNT_HOLDER), lastDigits(RecordField.IBAN))
-            RecordType.IDENTITY ->
+            RecordType.DOCUMENT ->
                 listOfNotNull(
                     plain(RecordField.FULL_NAME),
                     lastDigits(RecordField.NUMBER) ?: plain(RecordField.EMAIL) ?: plain(RecordField.PHONE),

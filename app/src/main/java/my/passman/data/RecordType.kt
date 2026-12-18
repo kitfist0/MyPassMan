@@ -44,10 +44,10 @@ enum class RecordType(
     ),
 
     /**
-     * A person, with an identity document if any: one record per document (passport, ID card,
-     * driving licence...) or a profile with contact details alone, so only the name is required.
+     * A person's document (passport, ID card, driving licence...), one record each, with its holder's
+     * details. Only the holder's name is required, so it can also keep someone's contact details.
      */
-    IDENTITY(
+    DOCUMENT(
         fields =
             listOf(
                 FieldSpec(RecordField.FULL_NAME, FieldKind.TEXT, required = true, searchable = true),
