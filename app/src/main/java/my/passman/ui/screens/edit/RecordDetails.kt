@@ -35,9 +35,8 @@ import my.passman.data.FieldSpec
 import my.passman.data.Record
 import my.passman.data.RecordField
 import my.passman.data.RecordType
-import my.passman.data.Tag
 import my.passman.ui.components.RecordBoundsTransform
-import my.passman.ui.components.TagColorDot
+import my.passman.ui.components.TagChip
 import my.passman.ui.records.RecordIcon
 import my.passman.ui.records.RecordTypeUi
 import my.passman.util.ClipboardUtils
@@ -61,7 +60,11 @@ internal fun RecordDetails(
     val recordId = state.recordId
     val filled = state.type.fields.filter { state.field(it.key).isNotEmpty() }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             RecordIcon(
                 Record(
                     id = recordId ?: 0,
@@ -86,13 +89,14 @@ internal fun RecordDetails(
                     text = state.name,
                     style = MaterialTheme.typography.headlineSmall,
                     modifier =
-                        Modifier.sharedElement(
+                        Modifier.weight(1f).sharedElement(
                             rememberSharedContentState(key = "name-$recordId"),
                             animatedVisibilityScope = animatedVisibilityScope,
                             boundsTransform = RecordBoundsTransform,
                         ),
                 )
             }
+            state.allTags.find { it.uuid == state.selectedTagUuid }?.let { TagChip(it) }
         }
 
         if (filled.isNotEmpty()) {
@@ -110,16 +114,11 @@ internal fun RecordDetails(
             }
         }
 
-        val tag = state.allTags.find { it.uuid == state.selectedTagUuid }
-        if (state.comment.isNotBlank() || tag != null) {
+        if (state.comment.isNotBlank()) {
             DetailsCard {
-                if (state.comment.isNotBlank()) {
-                    LabeledText(label = stringResource(R.string.label_comment)) {
-                        Text(state.comment, style = MaterialTheme.typography.bodyLarge)
-                    }
+                LabeledText(label = stringResource(R.string.label_comment)) {
+                    Text(state.comment, style = MaterialTheme.typography.bodyLarge)
                 }
-                if (state.comment.isNotBlank() && tag != null) HorizontalDivider()
-                if (tag != null) TagRow(tag)
             }
         }
 
@@ -222,16 +221,6 @@ private fun FieldRow(
             style = MaterialTheme.typography.bodyLarge,
             fontFamily = if (kind.concealed && !kind.multiline) FontFamily.Monospace else null,
         )
-    }
-}
-
-@Composable
-private fun TagRow(tag: Tag) {
-    LabeledText(label = stringResource(R.string.label_tag)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TagColorDot(color = tag.color, size = 12.dp)
-            Text(tag.name, style = MaterialTheme.typography.bodyLarge)
-        }
     }
 }
 
