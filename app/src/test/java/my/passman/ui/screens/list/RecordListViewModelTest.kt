@@ -192,6 +192,17 @@ class RecordListViewModelTest {
             }
 
         @Test
+        fun groupedByType_onlyWhenSortedByType() =
+            runTest {
+                val vm = viewModel()
+                assertFalse(vm.uiState.value.groupedByType)
+
+                sortOrder.value = SortOrder.BY_TYPE
+                advanceUntilIdle()
+                assertTrue(vm.uiState.value.groupedByType)
+            }
+
+        @Test
         fun byCreated_newestFirst() =
             runTest {
                 sortOrder.value = SortOrder.BY_CREATED

@@ -12,4 +12,6 @@ data class RecordListScreenState(
     val availableTags: List<Tag> = emptyList(),
     val selectedTagUuid: String? = null,
     val showLongPressHint: Boolean = false,
+    /** Records come sorted by type, under a heading for each. */
+    val groupedByType: Boolean = false,
 )

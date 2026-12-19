@@ -28,6 +28,18 @@ object RecordTypeUi {
             RecordType.WIFI -> R.string.record_type_wifi
         }
 
+    /** A heading over the records of [type] in the list. */
+    @StringRes
+    fun groupLabel(type: RecordType): Int =
+        when (type) {
+            RecordType.LOGIN -> R.string.record_group_logins
+            RecordType.NOTE -> R.string.record_group_notes
+            RecordType.CARD -> R.string.record_group_cards
+            RecordType.BANK_ACCOUNT -> R.string.record_group_bank_accounts
+            RecordType.DOCUMENT -> R.string.record_group_documents
+            RecordType.WIFI -> R.string.record_group_wifi
+        }
+
     @StringRes
     fun newTitle(type: RecordType): Int =
         when (type) {

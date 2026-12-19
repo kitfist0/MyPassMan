@@ -69,6 +69,12 @@
     <string name="record_type_bank_account">Банковский счёт</string>
     <string name="record_type_document">Документ</string>
     <string name="record_type_wifi">Wi-Fi</string>
+    <string name="record_group_logins">Логины</string>
+    <string name="record_group_notes">Заметки</string>
+    <string name="record_group_cards">Банковские карты</string>
+    <string name="record_group_bank_accounts">Банковские счета</string>
+    <string name="record_group_documents">Документы</string>
+    <string name="record_group_wifi">Сети Wi-Fi</string>
     <string name="new_record_login">Новый логин</string>
     <string name="new_record_note">Новая заметка</string>
     <string name="new_record_card">Новая карта</string>
