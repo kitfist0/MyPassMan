@@ -50,6 +50,7 @@ import my.passman.data.Tag
 import my.passman.data.TagColor
 import my.passman.ui.components.HintBanner
 import my.passman.ui.components.RecordBoundsTransform
+import my.passman.ui.components.TagChip
 import my.passman.ui.components.TagColorDot
 import my.passman.ui.records.RecordIcon
 import my.passman.ui.records.RecordTypeUi
@@ -481,7 +482,7 @@ fun RecordCard(
                 if (tag != null) {
                     // In the row rather than over the text, so a long login stops short of it.
                     Spacer(modifier = Modifier.width(8.dp))
-                    RecordTagChip(tag = tag, onClick = onClick, modifier = Modifier.offset(y = (-8).dp))
+                    TagChip(tag = tag)
                 }
             }
         }
@@ -535,35 +536,6 @@ private fun RowScope.RecordCardText(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-@Composable
-private fun RecordTagChip(
-    tag: Tag,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    val tagColors = tag.color.scheme()
-    SuggestionChip(
-        onClick = onClick,
-        label = {
-            Text(
-                text = tag.name,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        // Capped, so that a long tag name leaves the record's own name and login most of the card.
-        modifier = modifier.widthIn(max = 120.dp),
-        colors =
-            SuggestionChipDefaults.suggestionChipColors(
-                containerColor = tagColors.container,
-                labelColor = tagColors.content,
-            ),
-        // A colored fill is its own outline; only the uncolored chip keeps the border.
-        border = if (tag.color == TagColor.DEFAULT) SuggestionChipDefaults.suggestionChipBorder(true) else null,
-    )
 }
 
 /** What a new record will be: picked from a sheet when adding one. */
