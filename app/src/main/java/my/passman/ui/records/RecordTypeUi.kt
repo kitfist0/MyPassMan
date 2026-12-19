@@ -69,7 +69,7 @@ object RecordTypeUi {
     ): Int =
         when (key) {
             RecordField.USERNAME -> R.string.label_login
-            RecordField.PASSWORD -> if (type == RecordType.WIFI) R.string.label_wifi_password else R.string.label_secret
+            RecordField.PASSWORD -> R.string.label_secret
             RecordField.WEBSITE -> R.string.label_website
             RecordField.TEXT -> R.string.label_note_text
             RecordField.CARDHOLDER -> R.string.label_cardholder
