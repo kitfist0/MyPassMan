@@ -71,6 +71,13 @@ internal fun RecordDetails(
                     name = state.name,
                     fields = state.fields,
                 ),
+                modifier =
+                    with(sharedTransitionScope) {
+                        Modifier.sharedElement(
+                            rememberSharedContentState(key = "icon-$recordId"),
+                            animatedVisibilityScope = animatedVisibilityScope,
+                        )
+                    },
             )
             with(sharedTransitionScope) {
                 Text(
@@ -95,13 +102,6 @@ internal fun RecordDetails(
                         value = state.field(spec.key),
                         revealed = spec.key in state.revealedFields,
                         onToggleVisibility = { onToggleVisibility(spec.key) },
-                        modifier =
-                            with(sharedTransitionScope) {
-                                Modifier.sharedElement(
-                                    rememberSharedContentState(key = "${spec.key}-$recordId"),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                )
-                            },
                     )
                 }
             }
@@ -111,16 +111,7 @@ internal fun RecordDetails(
         if (state.comment.isNotBlank() || tag != null) {
             DetailsCard {
                 if (state.comment.isNotBlank()) {
-                    LabeledText(
-                        label = stringResource(R.string.label_comment),
-                        modifier =
-                            with(sharedTransitionScope) {
-                                Modifier.sharedElement(
-                                    rememberSharedContentState(key = "comment-$recordId"),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                )
-                            },
-                    ) {
+                    LabeledText(label = stringResource(R.string.label_comment)) {
                         Text(state.comment, style = MaterialTheme.typography.bodyLarge)
                     }
                 }

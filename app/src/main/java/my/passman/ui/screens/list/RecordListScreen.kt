@@ -281,7 +281,18 @@ fun RecordListScreen(
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = animatedVisibilityScope,
                                 isSelected = item.record.id == selectedRecordId,
-                                serviceIcon = { RecordIcon(item.record) },
+                                serviceIcon = {
+                                    RecordIcon(
+                                        item.record,
+                                        modifier =
+                                            with(sharedTransitionScope) {
+                                                Modifier.sharedElement(
+                                                    rememberSharedContentState(key = "icon-${item.record.id}"),
+                                                    animatedVisibilityScope = animatedVisibilityScope,
+                                                )
+                                            },
+                                    )
+                                },
                                 onClick = {
                                     // Next to the list, the search field stays on screen: without this
                                     // its keyboard would cover the record that just opened.
@@ -505,11 +516,6 @@ private fun RowScope.RecordCardText(
                 if (line.masked) Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = line.text,
-                    modifier =
-                        Modifier.sharedElement(
-                            rememberSharedContentState(key = "${line.key}-${record.id}"),
-                            animatedVisibilityScope = animatedVisibilityScope,
-                        ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (line.masked) Color.Unspecified else MaterialTheme.colorScheme.secondary,
                     maxLines = 1,
@@ -518,20 +524,13 @@ private fun RowScope.RecordCardText(
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
-        with(sharedTransitionScope) {
-            Text(
-                text = record.comment,
-                modifier =
-                    Modifier.sharedElement(
-                        rememberSharedContentState(key = "comment-${record.id}"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                    ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = record.comment,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

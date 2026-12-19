@@ -230,34 +230,17 @@ fun EditRecordScreen(
                         canCopy = !isNewRecord,
                         onValueChange = { viewModel.onFieldChange(spec.key, it) },
                         onToggleVisibility = { viewModel.toggleFieldVisibility(spec.key) },
-                        modifier =
-                            with(sharedTransitionScope) {
-                                Modifier.sharedElement(
-                                    rememberSharedContentState(
-                                        key = if (recordId != null) "${spec.key}-$recordId" else "new-${spec.key}",
-                                    ),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                )
-                            },
                     )
                 }
 
-                with(sharedTransitionScope) {
-                    OutlinedTextField(
-                        value = state.comment,
-                        onValueChange = viewModel::onCommentChange,
-                        label = { Text(stringResource(R.string.label_comment)) },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .sharedElement(
-                                    rememberSharedContentState(key = if (recordId != null) "comment-$recordId" else "new-comment"),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                ),
-                        minLines = 3,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    )
-                }
+                OutlinedTextField(
+                    value = state.comment,
+                    onValueChange = viewModel::onCommentChange,
+                    label = { Text(stringResource(R.string.label_comment)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                )
 
                 var expanded by remember { mutableStateOf(false) }
                 val selectedTag = state.allTags.find { it.uuid == state.selectedTagUuid }
