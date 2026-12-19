@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -260,21 +262,34 @@ fun RecordListScreen(
                             )
                         }
                     }
-                    items(state.records, key = { it.record.id }) { item ->
-                        RecordCard(
-                            record = item.record,
-                            tag = item.tag,
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
-                            isSelected = item.record.id == selectedRecordId,
-                            serviceIcon = { RecordIcon(item.record) },
-                            onClick = {
-                                // Next to the list, the search field stays on screen: without this
-                                // its keyboard would cover the record that just opened.
-                                focusManager.clearFocus()
-                                onEditRecord(item.record.id)
-                            },
-                        )
+                    val groups =
+                        if (state.groupedByType) {
+                            state.records.groupBy { it.record.type }.toList()
+                        } else {
+                            listOf(null to state.records)
+                        }
+                    groups.forEach { (type, records) ->
+                        if (type != null) {
+                            item(key = "group-$type", span = { GridItemSpan(maxLineSpan) }) {
+                                GroupHeader(stringResource(RecordTypeUi.groupLabel(type)), Modifier.animateItem())
+                            }
+                        }
+                        items(records, key = { it.record.id }) { item ->
+                            RecordCard(
+                                record = item.record,
+                                tag = item.tag,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                isSelected = item.record.id == selectedRecordId,
+                                serviceIcon = { RecordIcon(item.record) },
+                                onClick = {
+                                    // Next to the list, the search field stays on screen: without this
+                                    // its keyboard would cover the record that just opened.
+                                    focusManager.clearFocus()
+                                    onEditRecord(item.record.id)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -572,4 +587,18 @@ private fun RecordTypePicker(
         }
         Spacer(modifier = Modifier.navigationBarsPadding().height(16.dp))
     }
+}
+
+/** The heading over a group of records of one type. */
+@Composable
+private fun GroupHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+    )
 }

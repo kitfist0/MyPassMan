@@ -69,6 +69,12 @@
     <string name="record_type_bank_account">Bank account</string>
     <string name="record_type_document">Document</string>
     <string name="record_type_wifi">Wi-Fi</string>
+    <string name="record_group_logins">Logins</string>
+    <string name="record_group_notes">Secure notes</string>
+    <string name="record_group_cards">Bank cards</string>
+    <string name="record_group_bank_accounts">Bank accounts</string>
+    <string name="record_group_documents">Documents</string>
+    <string name="record_group_wifi">Wi-Fi networks</string>
     <string name="new_record_login">New Login</string>
     <string name="new_record_note">New Note</string>
     <string name="new_record_card">New Card</string>
