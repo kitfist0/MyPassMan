@@ -57,6 +57,8 @@
     <string name="back_description">Назад</string>
     <string name="delete_description">Удалить</string>
     <string name="save">Сохранить</string>
+    <string name="edit">Изменить</string>
+    <string name="open_website">Открыть сайт</string>
     <string name="label_name">Название</string>
     <string name="label_website">Сайт</string>
     <string name="label_login">Логин</string>

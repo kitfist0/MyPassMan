@@ -7,6 +7,8 @@ data class EditRecordScreenState(
     val recordId: Long? = null,
     val type: RecordType = RecordType.LOGIN,
     val isLoading: Boolean = false,
+    /** Fields can be changed; otherwise the record is only shown, to read and copy from. */
+    val isEditing: Boolean = true,
     val name: String = "",
     /** The type's field values by key, as typed; blank ones are dropped on save. */
     val fields: Map<String, String> = emptyMap(),

@@ -32,7 +32,13 @@ class EditRecordViewModel @AssistedInject constructor(
 ) : ViewModel() {
     private val _uiState =
         MutableStateFlow(
-            EditRecordScreenState(recordId = recordId, type = newRecordType, isLoading = recordId != null),
+            EditRecordScreenState(
+                recordId = recordId,
+                type = newRecordType,
+                isLoading = recordId != null,
+                // A new record is made to be filled in; an existing one is opened to be read.
+                isEditing = recordId == null,
+            ),
         )
     val uiState = _uiState.asStateFlow()
 
@@ -92,24 +98,32 @@ class EditRecordViewModel @AssistedInject constructor(
                 if (record != null) {
                     original = record
                     // Set directly, not through update(): nothing has changed yet, so it can't be saved.
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            type = record.type,
-                            name = record.name,
-                            fields = record.fields,
-                            comment = record.comment,
-                            selectedTagUuid = record.tagUuid,
-                            canSave = false,
-                            created = record.created,
-                            modified = record.modified,
-                        )
-                    }
+                    _uiState.update { it.showing(record).copy(isLoading = false) }
                 } else {
-                    update { it.copy(isLoading = false, recordId = null) }
+                    update { it.copy(isLoading = false, recordId = null, isEditing = true) }
                 }
             }
         }
+    }
+
+    /** [record] as stored, only to be read: nothing changed, nothing revealed. */
+    private fun EditRecordScreenState.showing(record: Record) =
+        copy(
+            isEditing = false,
+            type = record.type,
+            name = record.name,
+            fields = record.fields,
+            comment = record.comment,
+            selectedTagUuid = record.tagUuid,
+            created = record.created,
+            modified = record.modified,
+            revealedFields = emptySet(),
+            showExitDialog = false,
+            canSave = false,
+        )
+
+    fun startEditing() {
+        update { it.copy(isEditing = true) }
     }
 
     fun onNameChange(value: String) {
@@ -139,11 +153,23 @@ class EditRecordViewModel @AssistedInject constructor(
         update { it.copy(revealedFields = if (key in it.revealedFields) it.revealedFields - key else it.revealedFields + key) }
     }
 
+    /** Leaves editing for reading the record, or the record itself; asks first if changes would be lost. */
     fun onBackPressed() {
         val state = _uiState.value
-        if (state.hasChanges() && state.canSave) {
+        if (state.isEditing && state.hasChanges() && state.canSave) {
             showExitDialog()
         } else {
+            discardChanges()
+        }
+    }
+
+    /** Drops what was changed: an existing record is shown as stored, a new one is left. */
+    fun discardChanges() {
+        val original = original
+        if (original != null && _uiState.value.isEditing) {
+            _uiState.update { it.showing(original) }
+        } else {
+            update { it.copy(showExitDialog = false) }
             _exitEvent.trySend(Unit)
         }
     }
@@ -181,6 +207,13 @@ class EditRecordViewModel @AssistedInject constructor(
                 tagUuid = state.selectedTagUuid,
             )
         viewModelScope.launch { recordRepository.saveRecord(record).onFailure { eventBus.reportVaultError(it) } }
+        if (original == null) {
+            // A new record is done with once saved.
+            _exitEvent.trySend(Unit)
+        } else {
+            this.original = record
+            _uiState.update { it.showing(record) }
+        }
         return state.recordId
     }
 

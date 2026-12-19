@@ -57,6 +57,8 @@
     <string name="back_description">Back</string>
     <string name="delete_description">Delete</string>
     <string name="save">Save</string>
+    <string name="edit">Edit</string>
+    <string name="open_website">Open website</string>
     <string name="label_name">Name</string>
     <string name="label_website">Website</string>
     <string name="label_login">Login</string>

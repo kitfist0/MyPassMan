@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -34,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.FieldKind
 import my.passman.data.FieldSpec
-import my.passman.data.RecordField
 import my.passman.data.RecordType
 import my.passman.data.normalize
 import my.passman.ui.components.DialogWidthProperties
@@ -52,7 +52,6 @@ fun EditRecordScreen(
     viewModel: EditRecordViewModel,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    onSave: () -> Unit,
     onDelete: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -77,20 +76,12 @@ fun EditRecordScreen(
             title = { Text(stringResource(R.string.save_changes_title)) },
             text = { Text(stringResource(R.string.save_changes_text)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.save()
-                        onSave()
-                    },
-                ) {
+                TextButton(onClick = { viewModel.save() }) {
                     Text(stringResource(R.string.yes))
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    viewModel.dismissExitDialog()
-                    onCancel()
-                }) {
+                TextButton(onClick = { viewModel.discardChanges() }) {
                     Text(stringResource(R.string.no))
                 }
             },
@@ -152,16 +143,24 @@ fun EditRecordScreen(
         },
         floatingActionButton = {
             AnimatedVisibility(
-                visible = state.canSave,
+                visible = !state.isLoading && !state.isEditing,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                ExtendedFloatingActionButton(
+                    onClick = { viewModel.startEditing() },
+                    icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    text = { Text(stringResource(R.string.edit)) },
+                )
+            }
+            AnimatedVisibility(
+                visible = state.isEditing && state.canSave,
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
                 ExtendedFloatingActionButton(
                     modifier = Modifier.imePadding(),
-                    onClick = {
-                        viewModel.save()
-                        onSave()
-                    },
+                    onClick = { viewModel.save() },
                     icon = { Icon(Icons.Default.Check, contentDescription = null) },
                     text = { Text(stringResource(R.string.save)) },
                 )
@@ -179,6 +178,21 @@ fun EditRecordScreen(
             ) {
                 CircularProgressIndicator()
             }
+        } else if (!state.isEditing) {
+            RecordDetails(
+                state = state,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+                onToggleVisibility = viewModel::toggleFieldVisibility,
+                modifier =
+                    Modifier
+                        .padding(padding)
+                        .consumeWindowInsets(padding)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            )
         } else {
             Column(
                 modifier =
@@ -347,12 +361,7 @@ private fun RecordFieldInput(
     val context = LocalContext.current
     val kind = spec.kind
     val label = stringResource(RecordTypeUi.fieldLabel(type, spec.key))
-    val copiedToast =
-        when (spec.key) {
-            RecordField.USERNAME -> stringResource(R.string.login_copied_toast)
-            RecordField.PASSWORD -> stringResource(R.string.password_copied_toast)
-            else -> stringResource(R.string.field_copied, label)
-        }
+    val copiedToast = fieldCopiedToast(spec.key, label)
     val hidden = kind.concealed && !revealed
     val placeholder = if (kind == FieldKind.URL) "example.com" else RecordTypeUi.placeholder(kind)?.let { stringResource(it) }
     // Kept here, with the cursor: when formatting changes what was typed ("092" into "09/2"),

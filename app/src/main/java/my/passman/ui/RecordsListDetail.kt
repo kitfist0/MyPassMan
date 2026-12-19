@@ -141,7 +141,6 @@ fun SharedTransitionScope.RecordsListDetail(
                                 viewModel = editViewModel,
                                 sharedTransitionScope = scope,
                                 animatedVisibilityScope = this,
-                                onSave = ::closeRecord,
                                 onDelete = ::closeRecord,
                                 onCancel = ::closeRecord,
                             )

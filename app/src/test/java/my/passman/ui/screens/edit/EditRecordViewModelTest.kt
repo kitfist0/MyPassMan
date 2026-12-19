@@ -260,6 +260,20 @@ class EditRecordViewModelTest {
             }
 
         @Test
+        fun opensForEditing_andLeavesOnceSaved() =
+            runTest {
+                val vm = viewModel(null)
+                assertTrue(vm.uiState.value.isEditing)
+                vm.onNameChange("Mail")
+                vm.onFieldChange(RecordField.PASSWORD, "secret")
+
+                vm.save()
+                advanceUntilIdle()
+
+                assertTrue(vm.exitRequested())
+            }
+
+        @Test
         fun onBackPressed_withoutInput_exits() =
             runTest {
                 val vm = viewModel(null)
@@ -332,6 +346,7 @@ class EditRecordViewModelTest {
                 assertFalse(state.isLoading)
                 assertNull(state.recordId)
                 assertEquals("", state.name)
+                assertTrue(state.isEditing)
             }
 
         @Test
@@ -430,12 +445,80 @@ class EditRecordViewModelTest {
         fun onBackPressed_withChanges_asksForConfirmation() =
             runTest {
                 val vm = viewModel(existing.id)
+                vm.startEditing()
                 vm.onCommentChange("updated")
 
                 vm.onBackPressed()
 
                 assertTrue(vm.uiState.value.showExitDialog)
                 assertFalse(vm.exitRequested())
+            }
+
+        @Test
+        fun opensForReading_andEditsOnRequest() =
+            runTest {
+                val vm = viewModel(existing.id)
+                assertFalse(vm.uiState.value.isEditing)
+
+                vm.startEditing()
+
+                assertTrue(vm.uiState.value.isEditing)
+            }
+
+        @Test
+        fun onBackPressed_whileEditingWithoutChanges_goesBackToReading() =
+            runTest {
+                val vm = viewModel(existing.id)
+                vm.startEditing()
+
+                vm.onBackPressed()
+
+                assertFalse(vm.uiState.value.isEditing)
+                assertFalse(vm.exitRequested())
+            }
+
+        @Test
+        fun discardChanges_showsTheRecordAsStored() =
+            runTest {
+                val vm = viewModel(existing.id)
+                vm.startEditing()
+                vm.onNameChange("Changed")
+                vm.toggleFieldVisibility(RecordField.PASSWORD)
+                vm.onBackPressed()
+                assertTrue(vm.uiState.value.showExitDialog)
+
+                vm.discardChanges()
+
+                with(vm.uiState.value) {
+                    assertFalse(isEditing)
+                    assertFalse(showExitDialog)
+                    assertEquals(existing.name, name)
+                    assertEquals(emptySet<String>(), revealedFields)
+                }
+                assertFalse(vm.exitRequested())
+            }
+
+        @Test
+        fun save_showsTheSavedRecordWithoutLeaving() =
+            runTest {
+                val vm = viewModel(existing.id)
+                vm.startEditing()
+                vm.onNameChange(" Mail 2 ")
+
+                vm.save()
+                advanceUntilIdle()
+
+                with(vm.uiState.value) {
+                    assertFalse(isEditing)
+                    assertEquals("Mail 2", name)
+                    assertFalse(canSave)
+                }
+                assertFalse(vm.exitRequested())
+
+                // What was saved is now what changes are measured against.
+                vm.startEditing()
+                vm.onNameChange("Mail 2")
+                assertFalse(vm.uiState.value.canSave)
             }
 
         @Test
