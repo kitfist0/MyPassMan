@@ -49,6 +49,7 @@ import my.passman.data.RecordType
 import my.passman.data.Tag
 import my.passman.data.TagColor
 import my.passman.ui.components.HintBanner
+import my.passman.ui.components.RecordBoundsTransform
 import my.passman.ui.components.TagColorDot
 import my.passman.ui.records.RecordIcon
 import my.passman.ui.records.RecordTypeUi
@@ -289,6 +290,7 @@ fun RecordListScreen(
                                                 Modifier.sharedElement(
                                                     rememberSharedContentState(key = "icon-${item.record.id}"),
                                                     animatedVisibilityScope = animatedVisibilityScope,
+                                                    boundsTransform = RecordBoundsTransform,
                                                 )
                                             },
                                     )
@@ -506,6 +508,7 @@ private fun RowScope.RecordCardText(
                         .sharedElement(
                             rememberSharedContentState(key = "name-${record.id}"),
                             animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = RecordBoundsTransform,
                         ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,

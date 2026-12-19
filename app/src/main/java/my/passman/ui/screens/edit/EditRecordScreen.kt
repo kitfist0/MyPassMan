@@ -38,6 +38,7 @@ import my.passman.data.FieldSpec
 import my.passman.data.RecordType
 import my.passman.data.normalize
 import my.passman.ui.components.DialogWidthProperties
+import my.passman.ui.components.RecordBoundsTransform
 import my.passman.ui.components.TagColorDot
 import my.passman.ui.components.dialogWidth
 import my.passman.ui.records.RecordTypeUi
@@ -216,6 +217,7 @@ fun EditRecordScreen(
                                 .sharedElement(
                                     rememberSharedContentState(key = if (recordId != null) "name-$recordId" else "new-name"),
                                     animatedVisibilityScope = animatedVisibilityScope,
+                                    boundsTransform = RecordBoundsTransform,
                                 ),
                         singleLine = true,
                     )
