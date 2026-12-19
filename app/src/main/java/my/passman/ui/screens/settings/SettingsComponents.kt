@@ -26,10 +26,8 @@ import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
 import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.dialogWidth
+import my.passman.util.DateFormats
 import my.passman.util.PasswordValidator
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 // Building blocks shared by Settings and its sync page.
 
@@ -129,7 +127,7 @@ internal fun lastSyncedLabel(lastSyncedAt: Long?): String =
     lastSyncedAt?.let {
         stringResource(
             R.string.settings_drive_sync_last_synced,
-            SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(it)),
+            DateFormats.dateTime(it),
         )
     } ?: stringResource(R.string.settings_drive_sync_never)
 

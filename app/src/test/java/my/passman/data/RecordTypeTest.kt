@@ -31,11 +31,11 @@ class RecordTypeTest {
     }
 
     @Test
-    fun normalize_formatsDateAsTyped() {
-        assertEquals("01", FieldKind.DATE.normalize("01"))
-        assertEquals("01.0", FieldKind.DATE.normalize("010"))
-        assertEquals("01.02.2", FieldKind.DATE.normalize("01022"))
-        assertEquals("01.02.2024", FieldKind.DATE.normalize("01.02.20245"))
+    fun normalize_keepsOnlyRealIsoDays() {
+        assertEquals("2024-02-29", FieldKind.DATE.normalize("2024-02-29"))
+        assertEquals("", FieldKind.DATE.normalize("2025-02-29"))
+        assertEquals("", FieldKind.DATE.normalize("01.02.2024"))
+        assertEquals("", FieldKind.DATE.normalize("2024-2-1"))
     }
 
     @Test

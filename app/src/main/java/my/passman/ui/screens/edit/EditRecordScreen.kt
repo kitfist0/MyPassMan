@@ -2,6 +2,8 @@ package my.passman.ui.screens.edit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -9,13 +11,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.FieldKind
 import my.passman.data.FieldSpec
+import my.passman.data.IsoDate
 import my.passman.data.RecordType
 import my.passman.data.normalize
 import my.passman.ui.components.DialogWidthProperties
@@ -43,9 +49,7 @@ import my.passman.ui.components.TagColorDot
 import my.passman.ui.components.dialogWidth
 import my.passman.ui.records.RecordTypeUi
 import my.passman.util.ClipboardUtils
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import my.passman.util.DateFormats
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -293,11 +297,6 @@ fun EditRecordScreen(
                 }
 
                 if (recordId != null) {
-                    val dateFormat =
-                        remember {
-                            SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault())
-                        }
-
                     Spacer(modifier = Modifier.height(8.dp))
 
                     state.created?.let {
@@ -305,7 +304,7 @@ fun EditRecordScreen(
                             text =
                                 stringResource(
                                     R.string.created_format,
-                                    dateFormat.format(Date(it)),
+                                    DateFormats.dateTime(it),
                                 ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,7 +316,7 @@ fun EditRecordScreen(
                             text =
                                 stringResource(
                                     R.string.modified_format,
-                                    dateFormat.format(Date(it)),
+                                    DateFormats.dateTime(it),
                                 ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -343,9 +342,13 @@ private fun RecordFieldInput(
     onToggleVisibility: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val kind = spec.kind
     val label = stringResource(RecordTypeUi.fieldLabel(type, spec.key))
+    if (kind == FieldKind.DATE) {
+        DateFieldInput(label = label, value = value, onValueChange = onValueChange, modifier = modifier)
+        return
+    }
+    val context = LocalContext.current
     val copiedToast = fieldCopiedToast(spec.key, label)
     val hidden = kind.concealed && !revealed
     val placeholder = if (kind == FieldKind.URL) "example.com" else RecordTypeUi.placeholder(kind)?.let { stringResource(it) }
@@ -436,3 +439,68 @@ private object GroupsOfFour : VisualTransformation {
 private const val IBAN_GROUP = 4
 
 private const val MULTILINE_MIN_LINES = 3
+
+/**
+ * A day, picked from a calendar rather than typed, so it is always a real one in one format:
+ * kept as [IsoDate], shown in the user's own way. Clearing it is a button of its own.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateFieldInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    // The field can't be typed into: a tap anywhere on it opens the calendar.
+    LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { if (it is PressInteraction.Release) picking = true }
+    }
+    OutlinedTextField(
+        value = if (value.isEmpty()) "" else DateFormats.day(value),
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(label) },
+        singleLine = true,
+        interactionSource = interactionSource,
+        modifier = modifier.fillMaxWidth(),
+        trailingIcon = {
+            Row {
+                if (value.isNotEmpty()) {
+                    IconButton(onClick = { onValueChange("") }) {
+                        Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.clear_date, label))
+                    }
+                }
+                IconButton(onClick = { picking = true }) {
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = stringResource(R.string.pick_date, label))
+                }
+            }
+        },
+    )
+    if (picking) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = IsoDate.toUtcMillis(value))
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { onValueChange(IsoDate.fromUtcMillis(it)) }
+                        picking = false
+                    },
+                    enabled = pickerState.selectedDateMillis != null,
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { picking = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}

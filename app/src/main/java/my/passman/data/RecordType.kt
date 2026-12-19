@@ -108,7 +108,7 @@ enum class FieldKind(
     /** A short code (CVV, PIN): digits only, hidden until revealed. */
     PIN(concealed = true),
 
-    /** DD.MM.YYYY. */
+    /** A day, kept as [IsoDate]; picked from a calendar rather than typed. */
     DATE,
 
     /** An account number, IBAN or domestic: letters and digits, kept without spaces so it copies clean. */
@@ -142,35 +142,24 @@ object RecordField {
 
 /**
  * [input] as the field keeps it: one line unless [FieldKind.multiline], digits only for card
- * numbers and codes, and dates and expiry formatted as they are typed.
+ * numbers and codes, expiry formatted as it is typed, and a date only if it is a real ISO day.
  */
 fun FieldKind.normalize(input: String): String =
     when (this) {
         FieldKind.CARD_NUMBER -> input.digits(CARD_NUMBER_DIGITS)
         FieldKind.PIN -> input.digits(PIN_DIGITS)
-        FieldKind.EXPIRY -> input.digits(EXPIRY_DIGITS).grouped(2)
-        FieldKind.DATE -> input.digits(DATE_DIGITS).grouped(2, 2)
+        FieldKind.EXPIRY -> input.digits(EXPIRY_DIGITS).asExpiry()
+        FieldKind.DATE -> input.takeIf { IsoDate.toUtcMillis(it) != null }.orEmpty()
         FieldKind.IBAN -> input.filter(Char::isLetterOrDigit).uppercase().take(IBAN_CHARS)
         else -> if (multiline) input else input.replace("\n", "")
     }
 
 private fun String.digits(max: Int) = filter(Char::isDigit).take(max)
 
-/** "MM/YY" from "MMYY", "DD.MM.YYYY" from "DDMMYYYY": a separator after each of [groups], as far as typed. */
-private fun String.grouped(vararg groups: Int): String {
-    val separator = if (groups.size == 1) '/' else '.'
-    val builder = StringBuilder()
-    var start = 0
-    for (size in groups) {
-        if (length <= start + size) break
-        builder.append(substring(start, start + size)).append(separator)
-        start += size
-    }
-    return builder.append(substring(start)).toString()
-}
+/** "MM/YY" from "MMYY", as far as typed: the slash once the year begins. */
+private fun String.asExpiry(): String = if (length > 2) substring(0, 2) + "/" + substring(2) else this
 
 private const val CARD_NUMBER_DIGITS = 19
 private const val PIN_DIGITS = 8
 private const val EXPIRY_DIGITS = 4
-private const val DATE_DIGITS = 8
 private const val IBAN_CHARS = 34

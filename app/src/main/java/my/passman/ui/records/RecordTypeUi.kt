@@ -97,7 +97,6 @@ object RecordTypeUi {
     fun placeholder(kind: FieldKind): Int? =
         when (kind) {
             FieldKind.EXPIRY -> R.string.placeholder_expiry
-            FieldKind.DATE -> R.string.placeholder_date
             else -> null
         }
 

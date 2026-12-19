@@ -104,7 +104,8 @@
     <string name="label_swift">SWIFT/BIC</string>
     <string name="label_ssid">Имя сети</string>
     <string name="placeholder_expiry">ММ/ГГ</string>
-    <string name="placeholder_date">ДД.ММ.ГГГГ</string>
+    <string name="clear_date">Очистить: %1$s</string>
+    <string name="pick_date">Выбрать в календаре: %1$s</string>
     <string name="field_copied">Скопировано: %s</string>
     <string name="copy_field">Копировать: %s</string>
     <string name="no_tag">Без тега</string>

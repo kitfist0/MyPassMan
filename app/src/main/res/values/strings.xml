@@ -104,7 +104,8 @@
     <string name="label_swift">SWIFT/BIC</string>
     <string name="label_ssid">Network name</string>
     <string name="placeholder_expiry">MM/YY</string>
-    <string name="placeholder_date">DD.MM.YYYY</string>
+    <string name="clear_date">Clear %1$s</string>
+    <string name="pick_date">Pick %1$s from a calendar</string>
     <string name="field_copied">%s copied</string>
     <string name="copy_field">Copy: %s</string>
     <string name="no_tag">No Tag</string>
