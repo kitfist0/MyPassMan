@@ -204,7 +204,8 @@ private fun FieldRow(
                         // A day is copied as it reads, not as it is kept.
                         text = if (kind == FieldKind.DATE) DateFormats.day(value) else value,
                         label = label.lowercase(),
-                        isSensitive = kind.concealed,
+                        // Not only secrets: an IBAN or a document number is private too.
+                        isSensitive = true,
                         toastMessage = copiedToast,
                     )
                 },

@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
+import my.passman.ui.components.IncognitoKeyboard
 import my.passman.ui.screens.pin.PinMode
 import my.passman.ui.screens.pin.PinScreen
 import my.passman.ui.screens.pin.PinViewModel
@@ -165,107 +166,109 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    if (isLoading) {
-                        return@Surface
-                    }
+                IncognitoKeyboard {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {
+                        if (isLoading) {
+                            return@Surface
+                        }
 
-                    Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                        if (hasBeenUnlocked) {
-                            SharedTransitionLayout(
-                                modifier =
-                                    if (lockScreen != null) {
-                                        // Hide the locked vault from accessibility services.
-                                        Modifier.clearAndSetSemantics {}
-                                    } else {
-                                        Modifier
-                                    },
-                            ) {
-                                AnimatedContent(
-                                    targetState = currentScreen,
-                                    // The list and an open record are one destination: they move
-                                    // between their panes themselves.
-                                    contentKey = { screen -> if (screen is Screen.Edit) Screen.List else screen },
-                                    transitionSpec = {
-                                        (slideInHorizontally { -it } + fadeIn())
-                                            .togetherWith(slideOutHorizontally { it } + fadeOut())
-                                    },
-                                    label = "ScreenTransition",
-                                ) { targetScreen ->
-                                    when (targetScreen) {
-                                        is Screen.List, is Screen.Edit -> {
-                                            RecordsListDetail(
-                                                openRecord = targetScreen as? Screen.Edit,
-                                                onNavigate = viewModel::navigateTo,
-                                                onNavigateToSettings = { viewModel.navigateTo(Screen.Settings) },
-                                            )
-                                        }
-
-                                        is Screen.Settings -> {
-                                            val settingsViewModel: SettingsViewModel = hiltViewModel()
-                                            SettingsScreen(
-                                                viewModel = settingsViewModel,
-                                                onManageTags = { viewModel.navigateTo(Screen.Tags) },
-                                                onSetupNewPin = { viewModel.navigateTo(Screen.Pin(PinMode.SET)) },
-                                                onOpenSyncSettings = { viewModel.navigateTo(Screen.SyncSettings) },
-                                            ) {
-                                                viewModel.navigateTo(Screen.List)
-                                            }
-                                        }
-
-                                        is Screen.SyncSettings -> {
-                                            val syncSettingsViewModel: SyncSettingsViewModel = hiltViewModel()
-                                            SyncSettingsScreen(
-                                                viewModel = syncSettingsViewModel,
-                                                onBack = { viewModel.navigateTo(Screen.Settings) },
-                                            )
-                                        }
-
-                                        is Screen.Tags -> {
-                                            val tagsViewModel: TagsViewModel = hiltViewModel()
-                                            TagsScreen(
-                                                viewModel = tagsViewModel,
-                                                onBack = { viewModel.navigateTo(Screen.Settings) },
-                                            )
-                                        }
-
-                                        is Screen.Pin -> {
-                                            val pinViewModel: PinViewModel =
-                                                hiltViewModel(
-                                                    key = "pin-${targetScreen.mode}-${targetScreen.sessionKey}",
-                                                    creationCallback = { factory: PinViewModel.Factory ->
-                                                        factory.create(targetScreen.mode)
-                                                    },
+                        Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
+                            if (hasBeenUnlocked) {
+                                SharedTransitionLayout(
+                                    modifier =
+                                        if (lockScreen != null) {
+                                            // Hide the locked vault from accessibility services.
+                                            Modifier.clearAndSetSemantics {}
+                                        } else {
+                                            Modifier
+                                        },
+                                ) {
+                                    AnimatedContent(
+                                        targetState = currentScreen,
+                                        // The list and an open record are one destination: they move
+                                        // between their panes themselves.
+                                        contentKey = { screen -> if (screen is Screen.Edit) Screen.List else screen },
+                                        transitionSpec = {
+                                            (slideInHorizontally { -it } + fadeIn())
+                                                .togetherWith(slideOutHorizontally { it } + fadeOut())
+                                        },
+                                        label = "ScreenTransition",
+                                    ) { targetScreen ->
+                                        when (targetScreen) {
+                                            is Screen.List, is Screen.Edit -> {
+                                                RecordsListDetail(
+                                                    openRecord = targetScreen as? Screen.Edit,
+                                                    onNavigate = viewModel::navigateTo,
+                                                    onNavigateToSettings = { viewModel.navigateTo(Screen.Settings) },
                                                 )
-                                            PinScreen(
-                                                viewModel = pinViewModel,
-                                                onBack = { viewModel.navigateTo(Screen.Settings) },
-                                                onSuccess = { viewModel.onPinSuccess(targetScreen.mode) },
-                                            )
+                                            }
+
+                                            is Screen.Settings -> {
+                                                val settingsViewModel: SettingsViewModel = hiltViewModel()
+                                                SettingsScreen(
+                                                    viewModel = settingsViewModel,
+                                                    onManageTags = { viewModel.navigateTo(Screen.Tags) },
+                                                    onSetupNewPin = { viewModel.navigateTo(Screen.Pin(PinMode.SET)) },
+                                                    onOpenSyncSettings = { viewModel.navigateTo(Screen.SyncSettings) },
+                                                ) {
+                                                    viewModel.navigateTo(Screen.List)
+                                                }
+                                            }
+
+                                            is Screen.SyncSettings -> {
+                                                val syncSettingsViewModel: SyncSettingsViewModel = hiltViewModel()
+                                                SyncSettingsScreen(
+                                                    viewModel = syncSettingsViewModel,
+                                                    onBack = { viewModel.navigateTo(Screen.Settings) },
+                                                )
+                                            }
+
+                                            is Screen.Tags -> {
+                                                val tagsViewModel: TagsViewModel = hiltViewModel()
+                                                TagsScreen(
+                                                    viewModel = tagsViewModel,
+                                                    onBack = { viewModel.navigateTo(Screen.Settings) },
+                                                )
+                                            }
+
+                                            is Screen.Pin -> {
+                                                val pinViewModel: PinViewModel =
+                                                    hiltViewModel(
+                                                        key = "pin-${targetScreen.mode}-${targetScreen.sessionKey}",
+                                                        creationCallback = { factory: PinViewModel.Factory ->
+                                                            factory.create(targetScreen.mode)
+                                                        },
+                                                    )
+                                                PinScreen(
+                                                    viewModel = pinViewModel,
+                                                    onBack = { viewModel.navigateTo(Screen.Settings) },
+                                                    onSuccess = { viewModel.onPinSuccess(targetScreen.mode) },
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        lockScreen?.let { screen ->
-                            val pinViewModel: PinViewModel =
-                                hiltViewModel(
-                                    key = "pin-${screen.mode}-${screen.sessionKey}",
-                                    creationCallback = { factory: PinViewModel.Factory ->
-                                        factory.create(screen.mode)
-                                    },
+                            lockScreen?.let { screen ->
+                                val pinViewModel: PinViewModel =
+                                    hiltViewModel(
+                                        key = "pin-${screen.mode}-${screen.sessionKey}",
+                                        creationCallback = { factory: PinViewModel.Factory ->
+                                            factory.create(screen.mode)
+                                        },
+                                    )
+                                // Registered after the screens' handlers, so it takes priority over them.
+                                BackHandler { moveTaskToBack(true) }
+                                PinScreen(
+                                    viewModel = pinViewModel,
+                                    onBack = {},
+                                    onSuccess = { viewModel.onPinSuccess(screen.mode) },
                                 )
-                            // Registered after the screens' handlers, so it takes priority over them.
-                            BackHandler { moveTaskToBack(true) }
-                            PinScreen(
-                                viewModel = pinViewModel,
-                                onBack = {},
-                                onSuccess = { viewModel.onPinSuccess(screen.mode) },
-                            )
+                            }
                         }
                     }
                 }

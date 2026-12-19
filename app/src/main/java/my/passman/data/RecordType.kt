@@ -85,7 +85,7 @@ data class FieldSpec(
 )
 
 enum class FieldKind(
-    /** Hidden until revealed, and copied as sensitive. */
+    /** Hidden until revealed. */
     val concealed: Boolean = false,
     val multiline: Boolean = false,
 ) {

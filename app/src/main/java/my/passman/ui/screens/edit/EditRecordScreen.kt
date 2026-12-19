@@ -399,7 +399,7 @@ private fun RecordFieldInput(
                                 context = context,
                                 text = value,
                                 label = label.lowercase(),
-                                isSensitive = kind.concealed,
+                                isSensitive = true,
                                 toastMessage = copiedToast,
                             )
                         },
@@ -412,13 +412,19 @@ private fun RecordFieldInput(
     )
 }
 
+/**
+ * Secrets keep a password keyboard while shown too, so the keyboard neither suggests nor remembers them.
+ * A secret note is the exception: it needs line breaks, which a password keyboard does not type.
+ */
 private fun FieldKind.keyboardType(hidden: Boolean): KeyboardType =
     when (this) {
-        FieldKind.PASSWORD, FieldKind.SECRET_TEXT -> if (hidden) KeyboardType.Password else KeyboardType.Text
+        FieldKind.PASSWORD -> KeyboardType.Password
+        FieldKind.SECRET_TEXT -> if (hidden) KeyboardType.Password else KeyboardType.Text
         FieldKind.URL -> KeyboardType.Uri
         FieldKind.EMAIL -> KeyboardType.Email
         FieldKind.PHONE -> KeyboardType.Phone
-        FieldKind.CARD_NUMBER, FieldKind.PIN, FieldKind.EXPIRY, FieldKind.DATE -> KeyboardType.Number
+        FieldKind.CARD_NUMBER, FieldKind.PIN -> KeyboardType.NumberPassword
+        FieldKind.EXPIRY, FieldKind.DATE -> KeyboardType.Number
         FieldKind.TEXT, FieldKind.MULTILINE, FieldKind.IBAN -> KeyboardType.Text
     }
 
