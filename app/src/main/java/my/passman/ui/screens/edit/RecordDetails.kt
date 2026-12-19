@@ -36,6 +36,7 @@ import my.passman.data.Record
 import my.passman.data.RecordField
 import my.passman.data.RecordType
 import my.passman.data.Tag
+import my.passman.ui.components.RecordBoundsTransform
 import my.passman.ui.components.TagColorDot
 import my.passman.ui.records.RecordIcon
 import my.passman.ui.records.RecordTypeUi
@@ -76,6 +77,7 @@ internal fun RecordDetails(
                         Modifier.sharedElement(
                             rememberSharedContentState(key = "icon-$recordId"),
                             animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = RecordBoundsTransform,
                         )
                     },
             )
@@ -87,6 +89,7 @@ internal fun RecordDetails(
                         Modifier.sharedElement(
                             rememberSharedContentState(key = "name-$recordId"),
                             animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = RecordBoundsTransform,
                         ),
                 )
             }
