@@ -70,15 +70,22 @@ private class QrColors(
 
 /**
  * Dark marks on a light ground in both themes, since cameras read that way round best:
- * a dark theme takes its inverse colors.
+ * a dark theme takes its inverse colors. The theme's colors are only a starting point: whatever
+ * the wallpaper made of them, they are adjusted until a camera can tell the marks from the ground.
  */
-private fun ColorScheme.qrColors(): QrColors =
-    if (surface.luminance() < 0.5f) {
-        QrColors(inverseSurface, inverseOnSurface, inversePrimary, tertiaryContainer)
+private fun ColorScheme.qrColors(): QrColors {
+    val isDark = surface.luminance() < 0.5f
+    // Tinted in a light theme, so the ground stands out from a dialog's surface.
+    val ground = (if (isDark) inverseSurface else secondaryContainer).lightEnoughForGround()
+
+    fun mark(color: Color) = color.darkEnoughOn(ground)
+
+    return if (isDark) {
+        QrColors(ground, mark(inverseOnSurface), mark(inversePrimary), mark(tertiaryContainer))
     } else {
-        // Tinted, so the ground stands out from a dialog's surface.
-        QrColors(secondaryContainer, onSurfaceVariant, primary, tertiary)
+        QrColors(ground, mark(onSurfaceVariant), mark(primary), mark(tertiary))
     }
+}
 
 /**
  * [content] as a QR code in the expressive style Android's own Wi-Fi sharing uses: a soft cookie
