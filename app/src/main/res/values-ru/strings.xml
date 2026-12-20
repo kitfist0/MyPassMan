@@ -59,6 +59,9 @@
     <string name="save">Сохранить</string>
     <string name="edit">Изменить</string>
     <string name="open_website">Открыть сайт</string>
+    <string name="share_wifi_qr">Поделиться QR-кодом</string>
+    <string name="wifi_qr_hint">Наведите камеру другого телефона на код, чтобы подключиться к этой сети.</string>
+    <string name="wifi_qr_description">QR-код для подключения к %1$s</string>
     <string name="label_name">Название</string>
     <string name="label_website">Сайт</string>
     <string name="label_login">Логин</string>

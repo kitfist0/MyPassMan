@@ -6,22 +6,36 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -33,7 +47,9 @@ import my.passman.data.FieldSpec
 import my.passman.data.Record
 import my.passman.data.RecordField
 import my.passman.data.RecordType
+import my.passman.data.WifiQr
 import my.passman.ui.components.GroupCard
+import my.passman.ui.components.QrCode
 import my.passman.ui.components.RecordBoundsTransform
 import my.passman.ui.components.TagChip
 import my.passman.ui.records.RecordIcon
@@ -111,6 +127,10 @@ internal fun RecordDetails(
             }
         }
 
+        if (state.type == RecordType.WIFI && state.field(RecordField.SSID).isNotBlank()) {
+            WifiQrShare(ssid = state.field(RecordField.SSID), password = state.field(RecordField.PASSWORD))
+        }
+
         if (state.comment.isNotBlank()) {
             GroupCard {
                 LabeledText(label = stringResource(R.string.label_comment)) {
@@ -123,6 +143,40 @@ internal fun RecordDetails(
             state.created?.let { DateLine(stringResource(R.string.created_format, DateFormats.dateTime(it))) }
             state.modified?.let { DateLine(stringResource(R.string.modified_format, DateFormats.dateTime(it))) }
         }
+    }
+}
+
+/** Lets a guest's phone join the network by pointing its camera at a code, without typing the password. */
+@Composable
+private fun WifiQrShare(
+    ssid: String,
+    password: String,
+) {
+    var showCode by rememberSaveable { mutableStateOf(false) }
+    FilledTonalButton(onClick = { showCode = true }) {
+        Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.share_wifi_qr))
+    }
+    if (showCode) {
+        AlertDialog(
+            onDismissRequest = { showCode = false },
+            title = { Text(ssid) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    QrCode(
+                        content = WifiQr.payload(ssid, password),
+                        contentDescription = stringResource(R.string.wifi_qr_description, ssid),
+                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(stringResource(R.string.wifi_qr_hint))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCode = false }) { Text(stringResource(R.string.close)) }
+            },
+        )
     }
 }
 
