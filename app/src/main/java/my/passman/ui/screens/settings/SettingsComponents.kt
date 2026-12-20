@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -173,6 +174,26 @@ internal fun SyncProblemRow(
 @Composable
 internal fun SettingsIcon(imageVector: ImageVector) {
     Icon(imageVector = imageVector, contentDescription = null)
+}
+
+/** One row of a settings [my.passman.ui.components.GroupCard]: what it sets, its current [value], and a switch if it has one. */
+@Composable
+internal fun SettingsItem(
+    title: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    value: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        leadingContent = { SettingsIcon(icon) },
+        supportingContent = value?.let { { Text(it) } },
+        trailingContent = trailing,
+        // The card's tone shows through, as behind a record's fields.
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 @Composable

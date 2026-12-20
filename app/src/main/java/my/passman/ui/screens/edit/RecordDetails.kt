@@ -18,7 +18,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +33,7 @@ import my.passman.data.FieldSpec
 import my.passman.data.Record
 import my.passman.data.RecordField
 import my.passman.data.RecordType
+import my.passman.ui.components.GroupCard
 import my.passman.ui.components.RecordBoundsTransform
 import my.passman.ui.components.TagChip
 import my.passman.ui.records.RecordIcon
@@ -97,7 +97,7 @@ internal fun RecordDetails(
         }
 
         if (filled.isNotEmpty()) {
-            DetailsCard {
+            GroupCard {
                 filled.forEachIndexed { index, spec ->
                     if (index > 0) HorizontalDivider()
                     FieldRow(
@@ -112,7 +112,7 @@ internal fun RecordDetails(
         }
 
         if (state.comment.isNotBlank()) {
-            DetailsCard {
+            GroupCard {
                 LabeledText(label = stringResource(R.string.label_comment)) {
                     Text(state.comment, style = MaterialTheme.typography.bodyLarge)
                 }
@@ -129,17 +129,6 @@ internal fun RecordDetails(
 @Composable
 private fun DateLine(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun DetailsCard(content: @Composable () -> Unit) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column { content() }
-    }
 }
 
 @Composable

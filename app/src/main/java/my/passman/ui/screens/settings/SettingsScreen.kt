@@ -48,6 +48,7 @@ import my.passman.data.AppTheme
 import my.passman.data.AutoLockTimeout
 import my.passman.data.SortOrder
 import my.passman.ui.components.DialogWidthProperties
+import my.passman.ui.components.GroupCard
 import my.passman.ui.components.HintBanner
 import my.passman.ui.components.dialogWidth
 import my.passman.util.BiometricAuthenticator
@@ -409,16 +410,13 @@ fun SettingsScreen(
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    // No horizontal padding: the items' own 16dp inset puts their icons under the
-                    // back arrow and their text under the title.
-                    .padding(vertical = 16.dp),
+                    .padding(16.dp),
         ) {
             // Points at the PIN switch "below", so it goes in the same column as that switch.
             val pinHint: @Composable () -> Unit = {
                 if (state.showPinHint) {
                     HintBanner(
                         text = stringResource(R.string.pin_hint),
-                        modifier = Modifier.padding(horizontal = 16.dp),
                         onDismiss = { viewModel.dismissPinHint() },
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -430,7 +428,6 @@ fun SettingsScreen(
             val hasThemeSection = viewModel.isDynamicColorAvailable
             val generalAndThemeCards: @Composable () -> Unit = {
                 GeneralSettingsCard(
-                    modifier = Modifier.fillMaxWidth(),
                     viewModel = viewModel,
                     state = state,
                     sortOrderLabel = sortOrderLabel,
@@ -443,14 +440,12 @@ fun SettingsScreen(
                 if (hasThemeSection) {
                     Spacer(modifier = Modifier.height(16.dp))
                     ThemeSettingsCard(
-                        modifier = Modifier.fillMaxWidth(),
                         viewModel = viewModel,
                         state = state,
                         themeLabel = themeLabel,
                     )
                 }
             }
-            // Filled, unlike the cards around it: inset like their icons rather than edge to edge.
             val syncCard: @Composable () -> Unit = {
                 SyncSummaryCard(
                     syncProvider = state.syncProvider,
@@ -459,7 +454,7 @@ fun SettingsScreen(
                     problem = state.syncProblem,
                     onClick = onOpenSyncSettings,
                     onProblemClick = onOpenSyncSettings,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (useTwoColumns) {
@@ -476,7 +471,9 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         syncCard()
                         Spacer(modifier = Modifier.height(16.dp))
-                        BackupSettingsCard(modifier = Modifier.fillMaxWidth(), viewModel = viewModel)
+                        BackupSettingsCard(viewModel = viewModel)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        AboutSettingsCard(viewModel = viewModel)
                     }
                 }
             } else {
@@ -485,7 +482,9 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 generalAndThemeCards()
                 Spacer(modifier = Modifier.height(16.dp))
-                BackupSettingsCard(modifier = Modifier.fillMaxWidth(), viewModel = viewModel)
+                BackupSettingsCard(viewModel = viewModel)
+                Spacer(modifier = Modifier.height(16.dp))
+                AboutSettingsCard(viewModel = viewModel)
             }
         }
     }
@@ -493,7 +492,6 @@ fun SettingsScreen(
 
 @Composable
 private fun GeneralSettingsCard(
-    modifier: Modifier,
     viewModel: SettingsViewModel,
     state: SettingsScreenState,
     sortOrderLabel: String,
@@ -504,152 +502,118 @@ private fun GeneralSettingsCard(
     isFingerprintAvailable: Boolean,
     activity: FragmentActivity,
 ) {
-    Card(
-        modifier = modifier,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_sorting)) },
-                leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Sort) },
-                supportingContent = { Text(sortOrderLabel) },
-                modifier = Modifier.clickable { viewModel.showSortDialog() },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_manage_tags)) },
-                leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Label) },
-                modifier = Modifier.clickable { onManageTags() },
-            )
-            if (themeLabel != null) {
-                ThemeListItem(viewModel = viewModel, themeLabel = themeLabel)
+    GroupCard {
+        SettingsItem(
+            title = stringResource(R.string.settings_sorting),
+            icon = Icons.AutoMirrored.Outlined.Sort,
+            value = sortOrderLabel,
+            onClick = { viewModel.showSortDialog() },
+        )
+        HorizontalDivider()
+        SettingsItem(
+            title = stringResource(R.string.settings_manage_tags),
+            icon = Icons.AutoMirrored.Outlined.Label,
+            onClick = onManageTags,
+        )
+        if (themeLabel != null) {
+            HorizontalDivider()
+            ThemeItem(viewModel = viewModel, themeLabel = themeLabel)
+        }
+        val onPinToggle: (Boolean) -> Unit = { checked ->
+            if (checked) {
+                onSetupNewPin()
+            } else {
+                viewModel.showDisablePinDialog()
             }
-            val onPinToggle: (Boolean) -> Unit = { checked ->
+        }
+        HorizontalDivider()
+        SettingsItem(
+            title = stringResource(R.string.settings_pin),
+            icon = Icons.Outlined.Lock,
+            onClick = { onPinToggle(!state.isPinEnabled) },
+            trailing = { Switch(checked = state.isPinEnabled, onCheckedChange = onPinToggle) },
+        )
+        if (state.isPinEnabled && isFingerprintAvailable) {
+            val enableTitle = stringResource(R.string.fingerprint_enable_title)
+            val enableMessage = stringResource(R.string.fingerprint_enable_message)
+            val skipText = stringResource(R.string.skip)
+            val onFingerprintToggle: (Boolean) -> Unit = { checked ->
                 if (checked) {
-                    onSetupNewPin()
-                } else {
-                    viewModel.showDisablePinDialog()
-                }
-            }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_pin)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.Lock) },
-                trailingContent = {
-                    Switch(
-                        checked = state.isPinEnabled,
-                        onCheckedChange = onPinToggle,
+                    BiometricAuthenticator.authenticate(
+                        activity = activity,
+                        title = enableTitle,
+                        subtitle = enableMessage,
+                        negativeButtonText = skipText,
+                        onSuccess = { viewModel.setFingerprintEnabled(true) },
+                        onError = {},
+                        onFailed = {},
                     )
-                },
-                modifier = Modifier.clickable { onPinToggle(!state.isPinEnabled) },
-            )
-            if (state.isPinEnabled && isFingerprintAvailable) {
-                val enableTitle = stringResource(R.string.fingerprint_enable_title)
-                val enableMessage = stringResource(R.string.fingerprint_enable_message)
-                val skipText = stringResource(R.string.skip)
-                val onFingerprintToggle: (Boolean) -> Unit = { checked ->
-                    if (checked) {
-                        BiometricAuthenticator.authenticate(
-                            activity = activity,
-                            title = enableTitle,
-                            subtitle = enableMessage,
-                            negativeButtonText = skipText,
-                            onSuccess = { viewModel.setFingerprintEnabled(true) },
-                            onError = {},
-                            onFailed = {},
-                        )
-                    } else {
-                        viewModel.setFingerprintEnabled(false)
-                    }
-                }
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_fingerprint)) },
-                    leadingContent = { SettingsIcon(Icons.Outlined.Fingerprint) },
-                    trailingContent = {
-                        Switch(
-                            checked = state.isFingerprintEnabled,
-                            onCheckedChange = onFingerprintToggle,
-                        )
-                    },
-                    modifier = Modifier.clickable { onFingerprintToggle(!state.isFingerprintEnabled) },
-                )
-            }
-            if (state.isPinEnabled) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_auto_lock)) },
-                    leadingContent = { SettingsIcon(Icons.Outlined.Timer) },
-                    supportingContent = { Text(autoLockLabel(state.autoLockTimeout)) },
-                    modifier = Modifier.clickable { viewModel.showAutoLockDialog() },
-                )
-            }
-            // Autofill Service
-            val isAutofillEnabled =
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    val autofillManager = activity.getSystemService(android.view.autofill.AutofillManager::class.java)
-                    autofillManager?.isAutofillSupported == true && autofillManager.hasEnabledAutofillServices()
                 } else {
-                    false
+                    viewModel.setFingerprintEnabled(false)
                 }
-
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_autofill)) },
-                leadingContent = { SettingsIcon(Icons.AutoMirrored.Outlined.Login) },
-                trailingContent = {
-                    Switch(
-                        checked = isAutofillEnabled,
-                        onCheckedChange = null, // Click is handled by the ListItem
-                    )
-                },
-                modifier =
-                    Modifier.clickable {
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                            val intent =
-                                android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).apply {
-                                    data = android.net.Uri.parse("package:${activity.packageName}")
-                                }
-                            runCatching { activity.startActivity(intent) }.onFailure {
-                                // Fallback to general autofill settings if ACTION_REQUEST_SET_AUTOFILL_SERVICE is not supported
-                                val fallbackIntent = android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
-                                activity.startActivity(fallbackIntent)
-                            }
-                        }
-                    },
+            }
+            HorizontalDivider()
+            SettingsItem(
+                title = stringResource(R.string.settings_fingerprint),
+                icon = Icons.Outlined.Fingerprint,
+                onClick = { onFingerprintToggle(!state.isFingerprintEnabled) },
+                trailing = { Switch(checked = state.isFingerprintEnabled, onCheckedChange = onFingerprintToggle) },
             )
         }
+        if (state.isPinEnabled) {
+            HorizontalDivider()
+            SettingsItem(
+                title = stringResource(R.string.settings_auto_lock),
+                icon = Icons.Outlined.Timer,
+                value = autoLockLabel(state.autoLockTimeout),
+                onClick = { viewModel.showAutoLockDialog() },
+            )
+        }
+        val isAutofillEnabled =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val autofillManager = activity.getSystemService(android.view.autofill.AutofillManager::class.java)
+                autofillManager?.isAutofillSupported == true && autofillManager.hasEnabledAutofillServices()
+            } else {
+                false
+            }
+        HorizontalDivider()
+        SettingsItem(
+            title = stringResource(R.string.settings_autofill),
+            icon = Icons.AutoMirrored.Outlined.Login,
+            onClick = {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    val intent =
+                        android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).apply {
+                            data = android.net.Uri.parse("package:${activity.packageName}")
+                        }
+                    runCatching { activity.startActivity(intent) }.onFailure {
+                        // Fallback to general autofill settings if ACTION_REQUEST_SET_AUTOFILL_SERVICE is not supported
+                        val fallbackIntent = android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
+                        activity.startActivity(fallbackIntent)
+                    }
+                }
+            },
+            // The system decides, in its own settings: the row opens them.
+            trailing = { Switch(checked = isAutofillEnabled, onCheckedChange = null) },
+        )
     }
 }
 
 @Composable
 private fun ThemeSettingsCard(
-    modifier: Modifier,
     viewModel: SettingsViewModel,
     state: SettingsScreenState,
     themeLabel: String,
 ) {
-    Card(
-        modifier = modifier,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column {
-            ThemeListItem(viewModel = viewModel, themeLabel = themeLabel)
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_dynamic_color)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.AutoAwesome) },
-                trailingContent = {
-                    Switch(
-                        checked = state.isDynamicColorEnabled,
-                        onCheckedChange = viewModel::setDynamicColor,
-                    )
-                },
-                modifier = Modifier.clickable { viewModel.setDynamicColor(!state.isDynamicColorEnabled) },
-            )
-        }
+    GroupCard {
+        ThemeItem(viewModel = viewModel, themeLabel = themeLabel)
+        HorizontalDivider()
+        SettingsItem(
+            title = stringResource(R.string.settings_dynamic_color),
+            icon = Icons.Outlined.AutoAwesome,
+            onClick = { viewModel.setDynamicColor(!state.isDynamicColorEnabled) },
+            trailing = { Switch(checked = state.isDynamicColorEnabled, onCheckedChange = viewModel::setDynamicColor) },
+        )
     }
 }
 
@@ -665,49 +629,43 @@ private fun autoLockLabel(timeout: AutoLockTimeout): String =
     )
 
 @Composable
-private fun ThemeListItem(
+private fun ThemeItem(
     viewModel: SettingsViewModel,
     themeLabel: String,
 ) {
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_theme)) },
-        leadingContent = { SettingsIcon(Icons.Outlined.Palette) },
-        supportingContent = { Text(themeLabel) },
-        modifier = Modifier.clickable { viewModel.showThemeDialog() },
+    SettingsItem(
+        title = stringResource(R.string.settings_theme),
+        icon = Icons.Outlined.Palette,
+        value = themeLabel,
+        onClick = { viewModel.showThemeDialog() },
     )
 }
 
 @Composable
-private fun BackupSettingsCard(
-    modifier: Modifier,
-    viewModel: SettingsViewModel,
-) {
-    Card(
-        modifier = modifier,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_export)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.Upload) },
-                modifier = Modifier.clickable { viewModel.onExportClick() },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_import)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.Download) },
-                modifier = Modifier.clickable { viewModel.onImportClick() },
-            )
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_about)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.Info) },
-                modifier = Modifier.clickable { viewModel.showAboutDialog() },
-            )
-        }
+private fun BackupSettingsCard(viewModel: SettingsViewModel) {
+    GroupCard {
+        SettingsItem(
+            title = stringResource(R.string.settings_export),
+            icon = Icons.Outlined.Upload,
+            onClick = { viewModel.onExportClick() },
+        )
+        HorizontalDivider()
+        SettingsItem(
+            title = stringResource(R.string.settings_import),
+            icon = Icons.Outlined.Download,
+            onClick = { viewModel.onImportClick() },
+        )
+    }
+}
+
+@Composable
+private fun AboutSettingsCard(viewModel: SettingsViewModel) {
+    GroupCard {
+        SettingsItem(
+            title = stringResource(R.string.settings_about),
+            icon = Icons.Outlined.Info,
+            onClick = { viewModel.showAboutDialog() },
+        )
     }
 }
 
