@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,21 +36,28 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.Record
+import my.passman.data.RecordField
+import my.passman.data.RecordType
 import my.passman.data.Tag
 import my.passman.data.TagColor
 import my.passman.ui.components.HintBanner
-import my.passman.ui.components.ServiceIcon
+import my.passman.ui.components.RecordBoundsTransform
+import my.passman.ui.components.TagChip
 import my.passman.ui.components.TagColorDot
+import my.passman.ui.records.RecordIcon
+import my.passman.ui.records.RecordTypeUi
 import my.passman.ui.theme.scheme
 import my.passman.util.ClipboardUtils
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun RecordListScreen(
     viewModel: RecordListViewModel,
@@ -56,7 +65,8 @@ fun RecordListScreen(
     animatedVisibilityScope: AnimatedVisibilityScope,
     /** The record open next to the list, highlighted; null when the record would cover the list. */
     selectedRecordId: Long?,
-    onAddRecord: () -> Unit,
+    /** Opens a new record of the type picked. */
+    onAddRecord: (RecordType) -> Unit,
     onEditRecord: (Long) -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
@@ -64,6 +74,17 @@ fun RecordListScreen(
     val searchFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val activity = LocalActivity.current
+    var showTypePicker by rememberSaveable { mutableStateOf(false) }
+
+    if (showTypePicker) {
+        RecordTypePicker(
+            onPick = { type ->
+                showTypePicker = false
+                onAddRecord(type)
+            },
+            onDismiss = { showTypePicker = false },
+        )
+    }
 
     fun closeSearch() {
         focusManager.clearFocus()
@@ -243,26 +264,46 @@ fun RecordListScreen(
                             )
                         }
                     }
-                    items(state.records, key = { it.record.id }) { item ->
-                        RecordCard(
-                            record = item.record,
-                            tag = item.tag,
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
-                            isSelected = item.record.id == selectedRecordId,
-                            serviceIcon = {
-                                ServiceIcon(
-                                    name = item.record.name,
-                                    website = item.record.website,
-                                )
-                            },
-                            onClick = {
-                                // Next to the list, the search field stays on screen: without this
-                                // its keyboard would cover the record that just opened.
-                                focusManager.clearFocus()
-                                onEditRecord(item.record.id)
-                            },
-                        )
+                    val groups =
+                        if (state.groupedByType) {
+                            state.records.groupBy { it.record.type }.toList()
+                        } else {
+                            listOf(null to state.records)
+                        }
+                    groups.forEach { (type, records) ->
+                        if (type != null) {
+                            item(key = "group-$type", span = { GridItemSpan(maxLineSpan) }) {
+                                GroupHeader(stringResource(RecordTypeUi.groupLabel(type)), Modifier.animateItem())
+                            }
+                        }
+                        items(records, key = { it.record.id }) { item ->
+                            RecordCard(
+                                record = item.record,
+                                tag = item.tag,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                isSelected = item.record.id == selectedRecordId,
+                                serviceIcon = {
+                                    RecordIcon(
+                                        item.record,
+                                        modifier =
+                                            with(sharedTransitionScope) {
+                                                Modifier.sharedElement(
+                                                    rememberSharedContentState(key = "icon-${item.record.id}"),
+                                                    animatedVisibilityScope = animatedVisibilityScope,
+                                                    boundsTransform = RecordBoundsTransform,
+                                                )
+                                            },
+                                    )
+                                },
+                                onClick = {
+                                    // Next to the list, the search field stays on screen: without this
+                                    // its keyboard would cover the record that just opened.
+                                    focusManager.clearFocus()
+                                    onEditRecord(item.record.id)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -324,7 +365,7 @@ fun RecordListScreen(
                     FloatingActionButton(
                         onClick = {
                             focusManager.clearFocus()
-                            onAddRecord()
+                            showTypePicker = true
                         },
                     ) {
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_description))
@@ -388,8 +429,15 @@ fun RecordCard(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val passwordLabel = stringResource(R.string.clipboard_password_label)
-    val passwordCopiedToast = stringResource(R.string.password_copied)
+    // What a long press copies: a login's password, a card's number, a note's text...
+    val copyKey = record.type.copyField?.takeIf { record.field(it).isNotEmpty() }
+    val copyLabel = copyKey?.let { stringResource(RecordTypeUi.fieldLabel(record.type, it)) }
+    val copiedToast =
+        when {
+            copyKey == RecordField.PASSWORD -> stringResource(R.string.password_copied)
+            copyLabel != null -> stringResource(R.string.field_copied, copyLabel)
+            else -> null
+        }
 
     // Close to the background, unlike the default surfaceContainerHighest, and two steps away
     // from the surfaceContainerHigh toolbar pill so the two never blend.
@@ -412,15 +460,18 @@ fun RecordCard(
                     .background(gradient)
                     .combinedClickable(
                         onClick = onClick,
-                        onLongClick = {
-                            ClipboardUtils.copyToClipboard(
-                                context = context,
-                                text = record.secret,
-                                label = passwordLabel,
-                                isSensitive = true,
-                                toastMessage = passwordCopiedToast,
-                            )
-                        },
+                        onLongClick =
+                            copyKey?.let { key ->
+                                {
+                                    ClipboardUtils.copyToClipboard(
+                                        context = context,
+                                        text = record.field(key),
+                                        label = copyLabel.orEmpty().lowercase(),
+                                        isSensitive = true,
+                                        toastMessage = copiedToast,
+                                    )
+                                }
+                            },
                     ).padding(16.dp)
                     .fillMaxWidth(),
         ) {
@@ -431,7 +482,7 @@ fun RecordCard(
                 if (tag != null) {
                     // In the row rather than over the text, so a long login stops short of it.
                     Spacer(modifier = Modifier.width(8.dp))
-                    RecordTagChip(tag = tag, onClick = onClick, modifier = Modifier.offset(y = (-8).dp))
+                    TagChip(tag = tag)
                 }
             }
         }
@@ -458,82 +509,70 @@ private fun RowScope.RecordCardText(
                         .sharedElement(
                             rememberSharedContentState(key = "name-${record.id}"),
                             animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = RecordBoundsTransform,
                         ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (record.login.isNotBlank()) {
+            RecordTypeUi.summary(record).forEach { line ->
+                if (line.masked) Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = record.login,
-                    modifier =
-                        Modifier.sharedElement(
-                            rememberSharedContentState(key = "login-${record.id}"),
-                            animatedVisibilityScope = animatedVisibilityScope,
-                        ),
+                    text = line.text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = if (line.masked) Color.Unspecified else MaterialTheme.colorScheme.secondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "*".repeat(record.secret.length),
-                modifier =
-                    Modifier.sharedElement(
-                        rememberSharedContentState(key = "secret-${record.id}"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                    ),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
         Spacer(modifier = Modifier.height(4.dp))
-        with(sharedTransitionScope) {
-            Text(
-                text = record.comment,
-                modifier =
-                    Modifier.sharedElement(
-                        rememberSharedContentState(key = "comment-${record.id}"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                    ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = record.comment,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
+/** What a new record will be: picked from a sheet when adding one. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RecordTagChip(
-    tag: Tag,
-    onClick: () -> Unit,
-    modifier: Modifier,
+private fun RecordTypePicker(
+    onPick: (RecordType) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    val tagColors = tag.color.scheme()
-    SuggestionChip(
-        onClick = onClick,
-        label = {
-            Text(
-                text = tag.name,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = stringResource(R.string.add_record_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        RecordType.entries.forEach { type ->
+            ListItem(
+                headlineContent = { Text(stringResource(RecordTypeUi.label(type))) },
+                leadingContent = { Icon(RecordTypeUi.icon(type), contentDescription = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { onPick(type) }.padding(horizontal = 8.dp),
             )
-        },
-        // Capped, so that a long tag name leaves the record's own name and login most of the card.
-        modifier = modifier.widthIn(max = 120.dp),
-        colors =
-            SuggestionChipDefaults.suggestionChipColors(
-                containerColor = tagColors.container,
-                labelColor = tagColors.content,
-            ),
-        // A colored fill is its own outline; only the uncolored chip keeps the border.
-        border = if (tag.color == TagColor.DEFAULT) SuggestionChipDefaults.suggestionChipBorder(true) else null,
+        }
+        Spacer(modifier = Modifier.navigationBarsPadding().height(16.dp))
+    }
+}
+
+/** The heading over a group of records of one type. */
+@Composable
+private fun GroupHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
     )
 }

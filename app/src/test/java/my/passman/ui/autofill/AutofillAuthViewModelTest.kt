@@ -115,7 +115,7 @@ class AutofillAuthViewModelTest {
     }
 
     private fun createRecord(name: String, login: String, comment: String): Record {
-        return Record(
+        return Record.ofLogin(
             id = 0,
             uuid = "",
             created = 0,

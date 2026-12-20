@@ -76,7 +76,7 @@ fun SharedTransitionScope.RecordsListDetail(
         openRecord?.let { screen ->
             hiltViewModel(
                 key = "edit-${screen.recordId}-${screen.sessionKey}",
-                creationCallback = { factory: EditRecordViewModel.Factory -> factory.create(screen.recordId) },
+                creationCallback = { factory: EditRecordViewModel.Factory -> factory.create(screen.recordId, screen.newRecordType) },
             )
         }
 
@@ -122,7 +122,7 @@ fun SharedTransitionScope.RecordsListDetail(
                         sharedTransitionScope = scope,
                         animatedVisibilityScope = this,
                         selectedRecordId = openRecord?.recordId.takeIf { isTwoPane },
-                        onAddRecord = { open(Screen.Edit(null)) },
+                        onAddRecord = { type -> open(Screen.Edit(null, newRecordType = type)) },
                         onEditRecord = { id ->
                             if (!isTwoPane || openRecord?.recordId != id) open(Screen.Edit(id))
                         },
@@ -141,7 +141,6 @@ fun SharedTransitionScope.RecordsListDetail(
                                 viewModel = editViewModel,
                                 sharedTransitionScope = scope,
                                 animatedVisibilityScope = this,
-                                onSave = ::closeRecord,
                                 onDelete = ::closeRecord,
                                 onCancel = ::closeRecord,
                             )

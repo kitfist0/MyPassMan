@@ -5,6 +5,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.descriptors.elementNames
+import my.passman.data.RecordType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -31,6 +32,22 @@ class BackupFormatTest {
         assertEquals(1, BackupManager.FORMAT_VERSION, "FORMAT_VERSION changed: pin its format here as FORMAT_V2")
     }
 
+    /** The keys of Record.fields are part of the format too: a renamed key loses its value. */
+    @Test
+    fun fieldKeys_areTheOnesBackupsUse() {
+        assertEquals(
+            listOf(
+                "LOGIN: username, password, website",
+                "NOTE: text",
+                "CARD: cardholder, number, expiry, cvv, pin",
+                "BANK_ACCOUNT: accountHolder, iban, swift",
+                "DOCUMENT: fullName, number, issuedBy, issueDate, expiryDate, birthDate, email, phone, address",
+                "WIFI: ssid, password",
+            ),
+            RecordType.entries.map { type -> "$type: " + type.fields.joinToString { it.key } },
+        )
+    }
+
     /** One line per field: its JSON path, type, and "= default" when the field may be left out. */
     @OptIn(ExperimentalSerializationApi::class)
     private fun describe(
@@ -55,6 +72,7 @@ class BackupFormatTest {
         val type =
             when (descriptor.kind) {
                 StructureKind.LIST -> "List<${typeOf(descriptor.getElementDescriptor(0))}>"
+                StructureKind.MAP -> "Map<${typeOf(descriptor.getElementDescriptor(0))}, ${typeOf(descriptor.getElementDescriptor(1))}>"
                 SerialKind.ENUM -> "enum(${descriptor.elementNames.joinToString()})"
                 // A primitive, or a class: its fields get lines of their own.
                 else -> descriptor.serialName.removeSuffix("?").substringAfterLast('.')
@@ -70,11 +88,10 @@ class BackupFormatTest {
                 "records[].uuid: String",
                 "records[].created: Long",
                 "records[].modified: Long",
+                "records[].type: enum(LOGIN, NOTE, CARD, BANK_ACCOUNT, DOCUMENT, WIFI) = default",
                 "records[].name: String",
-                "records[].login: String",
-                "records[].secret: String",
-                "records[].comment: String",
-                "records[].website: String = default",
+                "records[].fields: Map<String, String> = default",
+                "records[].comment: String = default",
                 "records[].tagUuid: String? = default",
                 "tags: List<Tag> = default",
                 "tags[].id: Long = default",

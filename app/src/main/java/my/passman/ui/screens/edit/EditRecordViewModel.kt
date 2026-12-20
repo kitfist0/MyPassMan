@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import my.passman.data.Record
 import my.passman.data.RecordRepository
+import my.passman.data.RecordType
 import my.passman.data.TagRepository
+import my.passman.data.normalize
 import my.passman.ui.AppEventBus
 import my.passman.ui.reportVaultError
 import my.passman.ui.valuesOrReport
@@ -25,35 +27,43 @@ class EditRecordViewModel @AssistedInject constructor(
     private val tagRepository: TagRepository,
     private val eventBus: AppEventBus,
     @Assisted val recordId: Long?,
+    /** The type of a new record; an existing one keeps its own. */
+    @Assisted newRecordType: RecordType,
 ) : ViewModel() {
     private val _uiState =
         MutableStateFlow(
-            EditRecordScreenState(recordId = recordId, isLoading = recordId != null),
+            EditRecordScreenState(
+                recordId = recordId,
+                type = newRecordType,
+                isLoading = recordId != null,
+                // A new record is made to be filled in; an existing one is opened to be read.
+                isEditing = recordId == null,
+            ),
         )
     val uiState = _uiState.asStateFlow()
 
     private val _exitEvent = Channel<Unit>(Channel.BUFFERED)
     val exitEvent: ReceiveChannel<Unit> = _exitEvent
 
-    private var originalName: String = ""
-    private var originalLogin: String = ""
-    private var originalSecret: String = ""
-    private var originalComment: String = ""
-    private var originalWebsite: String = ""
-    private var originalTagUuid: String? = null
-    private var originalCreated: Long = 0
-    private var originalUuid: String? = null
+    /** The record as loaded, to tell whether anything changed; null for a new record. */
+    private var original: Record? = null
+
+    /** The fields as they would be saved: trimmed unless hidden (a password may end in a space), blank ones left out. */
+    private fun EditRecordScreenState.savedFields(): Map<String, String> =
+        type.fields
+            .associate { spec -> spec.key to field(spec.key).let { if (spec.kind.concealed) it else it.trim() } }
+            .filterValues { it.isNotBlank() }
 
     private fun EditRecordScreenState.hasChanges(): Boolean {
-        val isBlankNewRecord =
-            recordId == null && listOf(name, website, login, secret, comment).all { it.isEmpty() }
-        if (isLoading || isBlankNewRecord) return false
-        return name != originalName ||
-            login != originalLogin ||
-            secret != originalSecret ||
-            comment != originalComment ||
-            website != originalWebsite ||
-            selectedTagUuid != originalTagUuid
+        if (isLoading) return false
+        val original = original
+        if (original == null) {
+            return recordId == null && (name.isNotEmpty() || comment.isNotEmpty() || fields.values.any { it.isNotEmpty() })
+        }
+        return name != original.name ||
+            savedFields() != original.fields ||
+            comment != original.comment ||
+            selectedTagUuid != original.tagUuid
     }
 
     private fun update(transform: (EditRecordScreenState) -> EditRecordScreenState) {
@@ -62,7 +72,9 @@ class EditRecordViewModel @AssistedInject constructor(
             newState.copy(
                 canSave =
                     newState.name.isNotBlank() &&
-                        newState.secret.isNotBlank() &&
+                        newState.type.fields
+                            .filter { it.required }
+                            .all { newState.field(it.key).isNotBlank() } &&
                         (newState.recordId == null || newState.hasChanges()),
             )
         }
@@ -84,50 +96,49 @@ class EditRecordViewModel @AssistedInject constructor(
                         return@launch
                     }
                 if (record != null) {
-                    originalName = record.name
-                    originalLogin = record.login
-                    originalSecret = record.secret
-                    originalComment = record.comment
-                    originalWebsite = record.website
-                    originalTagUuid = record.tagUuid
-                    originalCreated = record.created
-                    originalUuid = record.uuid
-                    // Сначала обновляем данные, isLoading станет false и hasChanges() вернет false
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            name = record.name,
-                            login = record.login,
-                            secret = record.secret,
-                            comment = record.comment,
-                            website = record.website,
-                            selectedTagUuid = record.tagUuid,
-                            canSave = false,
-                            created = record.created,
-                            modified = record.modified,
-                        )
-                    }
+                    original = record
+                    // Set directly, not through update(): nothing has changed yet, so it can't be saved.
+                    _uiState.update { it.showing(record).copy(isLoading = false) }
                 } else {
-                    update { it.copy(isLoading = false, recordId = null) }
+                    update { it.copy(isLoading = false, recordId = null, isEditing = true) }
                 }
             }
         }
+    }
+
+    /** [record] as stored, only to be read: nothing changed, nothing revealed. */
+    private fun EditRecordScreenState.showing(record: Record) =
+        copy(
+            isEditing = false,
+            type = record.type,
+            name = record.name,
+            fields = record.fields,
+            comment = record.comment,
+            selectedTagUuid = record.tagUuid,
+            created = record.created,
+            modified = record.modified,
+            revealedFields = emptySet(),
+            showExitDialog = false,
+            canSave = false,
+        )
+
+    fun startEditing() {
+        update { it.copy(isEditing = true) }
     }
 
     fun onNameChange(value: String) {
         update { it.copy(name = value) }
     }
 
-    fun onWebsiteChange(value: String) {
-        update { it.copy(website = value.replace("\n", "")) }
-    }
-
-    fun onLoginChange(value: String) {
-        update { it.copy(login = value) }
-    }
-
-    fun onSecretChange(value: String) {
-        update { it.copy(secret = value) }
+    /** Ignored for a [key] the record's type doesn't have. */
+    fun onFieldChange(
+        key: String,
+        value: String,
+    ) {
+        update { state ->
+            val spec = state.type.fields.find { it.key == key } ?: return@update state
+            state.copy(fields = state.fields + (key to spec.kind.normalize(value)))
+        }
     }
 
     fun onCommentChange(value: String) {
@@ -138,15 +149,27 @@ class EditRecordViewModel @AssistedInject constructor(
         update { it.copy(selectedTagUuid = tagUuid) }
     }
 
-    fun toggleSecretVisibility() {
-        update { it.copy(secretVisible = !it.secretVisible) }
+    fun toggleFieldVisibility(key: String) {
+        update { it.copy(revealedFields = if (key in it.revealedFields) it.revealedFields - key else it.revealedFields + key) }
     }
 
+    /** Leaves editing for reading the record, or the record itself; asks first if changes would be lost. */
     fun onBackPressed() {
         val state = _uiState.value
-        if (state.hasChanges() && state.canSave) {
+        if (state.isEditing && state.hasChanges() && state.canSave) {
             showExitDialog()
         } else {
+            discardChanges()
+        }
+    }
+
+    /** Drops what was changed: an existing record is shown as stored, a new one is left. */
+    fun discardChanges() {
+        val original = original
+        if (original != null && _uiState.value.isEditing) {
+            _uiState.update { it.showing(original) }
+        } else {
+            update { it.copy(showExitDialog = false) }
             _exitEvent.trySend(Unit)
         }
     }
@@ -170,30 +193,40 @@ class EditRecordViewModel @AssistedInject constructor(
     fun save(): Long? {
         val state = _uiState.value
         val now = System.currentTimeMillis()
+        val original = original
         val record =
             Record(
                 id = state.recordId ?: 0,
-                uuid = originalUuid ?: Record.newUuid(),
-                created = if (state.recordId == null) now else originalCreated,
+                uuid = original?.uuid ?: Record.newUuid(),
+                created = original?.created ?: now,
                 modified = now,
+                type = state.type,
                 name = state.name.trim(),
-                login = state.login.trim(),
-                secret = state.secret,
+                fields = state.savedFields(),
                 comment = state.comment.trim(),
-                website = state.website.trim(),
                 tagUuid = state.selectedTagUuid,
             )
         viewModelScope.launch { recordRepository.saveRecord(record).onFailure { eventBus.reportVaultError(it) } }
+        if (original == null) {
+            // A new record is done with once saved.
+            _exitEvent.trySend(Unit)
+        } else {
+            this.original = record
+            _uiState.update { it.showing(record) }
+        }
         return state.recordId
     }
 
     fun delete() {
-        val uuid = originalUuid ?: return
+        val uuid = original?.uuid ?: return
         viewModelScope.launch { recordRepository.deleteRecord(uuid).onFailure { eventBus.reportVaultError(it) } }
     }
 
     @AssistedFactory
     interface Factory {
-        fun create(recordId: Long?): EditRecordViewModel
+        fun create(
+            recordId: Long?,
+            newRecordType: RecordType,
+        ): EditRecordViewModel
     }
 }

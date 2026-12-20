@@ -17,9 +17,14 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import my.passman.data.Record
+import my.passman.data.RecordField
 import my.passman.data.RecordRepository
+import my.passman.data.RecordType
 import my.passman.data.Tag
 import my.passman.data.TagRepository
+import my.passman.data.login
+import my.passman.data.secret
+import my.passman.data.website
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach
@@ -36,7 +41,7 @@ import org.junit.jupiter.api.Test
 class EditRecordViewModelTest {
     private val tags = MutableStateFlow(listOf(Tag(id = 1, uuid = "tag-1", name = "work"), Tag(id = 2, uuid = "tag-2", name = "home")))
     private val existing =
-        Record(
+        Record.ofLogin(
             id = 7,
             uuid = "existing-uuid",
             created = 1_000,
@@ -73,7 +78,12 @@ class EditRecordViewModelTest {
     }
 
     private fun TestScope.viewModel(recordId: Long?): EditRecordViewModel =
-        EditRecordViewModel(recordRepository, tagRepository, eventBus, recordId).also { advanceUntilIdle() }
+        EditRecordViewModel(recordRepository, tagRepository, eventBus, recordId, RecordType.LOGIN).also { advanceUntilIdle() }
+
+    private val EditRecordScreenState.login get() = field(RecordField.USERNAME)
+    private val EditRecordScreenState.secret get() = field(RecordField.PASSWORD)
+    private val EditRecordScreenState.website get() = field(RecordField.WEBSITE)
+    private val EditRecordScreenState.secretVisible get() = RecordField.PASSWORD in revealedFields
 
     private fun EditRecordViewModel.exitRequested() = exitEvent.tryReceive().isSuccess
 
@@ -133,8 +143,8 @@ class EditRecordViewModelTest {
             val vm = viewModel(null)
 
             vm.onNameChange("Bank")
-            vm.onLoginChange("john")
-            vm.onSecretChange("pa55")
+            vm.onFieldChange(RecordField.USERNAME, "john")
+            vm.onFieldChange(RecordField.PASSWORD, "pa55")
             vm.onTagChange("tag-2")
 
             val state = vm.uiState.value
@@ -149,10 +159,10 @@ class EditRecordViewModelTest {
         runTest {
             val vm = viewModel(null)
 
-            vm.toggleSecretVisibility()
+            vm.toggleFieldVisibility(RecordField.PASSWORD)
             assertTrue(vm.uiState.value.secretVisible)
 
-            vm.toggleSecretVisibility()
+            vm.toggleFieldVisibility(RecordField.PASSWORD)
             assertFalse(vm.uiState.value.secretVisible)
         }
 
@@ -194,10 +204,10 @@ class EditRecordViewModelTest {
                 vm.onNameChange("Bank")
                 assertFalse(vm.uiState.value.canSave)
 
-                vm.onSecretChange("   ")
+                vm.onFieldChange(RecordField.PASSWORD, "   ")
                 assertFalse(vm.uiState.value.canSave)
 
-                vm.onSecretChange("pa55")
+                vm.onFieldChange(RecordField.PASSWORD, "pa55")
                 assertTrue(vm.uiState.value.canSave)
 
                 vm.onNameChange(" ")
@@ -211,10 +221,10 @@ class EditRecordViewModelTest {
                 coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
                 val vm = viewModel(null)
                 vm.onNameChange("  Bank ")
-                vm.onLoginChange(" john ")
-                vm.onSecretChange(" pa55 ")
+                vm.onFieldChange(RecordField.USERNAME, " john ")
+                vm.onFieldChange(RecordField.PASSWORD, " pa55 ")
                 vm.onCommentChange(" main account ")
-                vm.onWebsiteChange(" bank.example.com ")
+                vm.onFieldChange(RecordField.WEBSITE, " bank.example.com ")
                 vm.onTagChange("tag-2")
 
                 val before = System.currentTimeMillis()
@@ -250,6 +260,20 @@ class EditRecordViewModelTest {
             }
 
         @Test
+        fun opensForEditing_andLeavesOnceSaved() =
+            runTest {
+                val vm = viewModel(null)
+                assertTrue(vm.uiState.value.isEditing)
+                vm.onNameChange("Mail")
+                vm.onFieldChange(RecordField.PASSWORD, "secret")
+
+                vm.save()
+                advanceUntilIdle()
+
+                assertTrue(vm.exitRequested())
+            }
+
+        @Test
         fun onBackPressed_withoutInput_exits() =
             runTest {
                 val vm = viewModel(null)
@@ -265,7 +289,7 @@ class EditRecordViewModelTest {
             runTest {
                 val vm = viewModel(null)
                 vm.onNameChange("Bank")
-                vm.onSecretChange("pa55")
+                vm.onFieldChange(RecordField.PASSWORD, "pa55")
 
                 vm.onBackPressed()
 
@@ -291,7 +315,7 @@ class EditRecordViewModelTest {
         @Test
         fun loading_showsSpinnerThenFillsFields() =
             runTest {
-                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id)
+                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id, RecordType.LOGIN)
 
                 vm.uiState.test {
                     assertTrue(awaitItem().isLoading)
@@ -322,6 +346,7 @@ class EditRecordViewModelTest {
                 assertFalse(state.isLoading)
                 assertNull(state.recordId)
                 assertEquals("", state.name)
+                assertTrue(state.isEditing)
             }
 
         @Test
@@ -344,10 +369,10 @@ class EditRecordViewModelTest {
             runTest {
                 val vm = viewModel(existing.id)
 
-                vm.onWebsiteChange("mail.example.org")
+                vm.onFieldChange(RecordField.WEBSITE, "mail.example.org")
                 assertTrue(vm.uiState.value.canSave)
 
-                vm.onWebsiteChange(existing.website)
+                vm.onFieldChange(RecordField.WEBSITE, existing.website)
                 assertFalse(vm.uiState.value.canSave)
             }
 
@@ -356,7 +381,7 @@ class EditRecordViewModelTest {
             runTest {
                 val vm = viewModel(existing.id)
 
-                vm.onSecretChange("")
+                vm.onFieldChange(RecordField.PASSWORD, "")
 
                 assertFalse(vm.uiState.value.canSave)
             }
@@ -378,7 +403,7 @@ class EditRecordViewModelTest {
                 val saved = slot<Record>()
                 coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
                 val vm = viewModel(existing.id)
-                vm.onLoginChange("new@example.com")
+                vm.onFieldChange(RecordField.USERNAME, "new@example.com")
 
                 val before = System.currentTimeMillis()
                 val returnedId = vm.save()
@@ -420,6 +445,7 @@ class EditRecordViewModelTest {
         fun onBackPressed_withChanges_asksForConfirmation() =
             runTest {
                 val vm = viewModel(existing.id)
+                vm.startEditing()
                 vm.onCommentChange("updated")
 
                 vm.onBackPressed()
@@ -429,14 +455,224 @@ class EditRecordViewModelTest {
             }
 
         @Test
+        fun opensForReading_andEditsOnRequest() =
+            runTest {
+                val vm = viewModel(existing.id)
+                assertFalse(vm.uiState.value.isEditing)
+
+                vm.startEditing()
+
+                assertTrue(vm.uiState.value.isEditing)
+            }
+
+        @Test
+        fun onBackPressed_whileEditingWithoutChanges_goesBackToReading() =
+            runTest {
+                val vm = viewModel(existing.id)
+                vm.startEditing()
+
+                vm.onBackPressed()
+
+                assertFalse(vm.uiState.value.isEditing)
+                assertFalse(vm.exitRequested())
+            }
+
+        @Test
+        fun discardChanges_showsTheRecordAsStored() =
+            runTest {
+                val vm = viewModel(existing.id)
+                vm.startEditing()
+                vm.onNameChange("Changed")
+                vm.toggleFieldVisibility(RecordField.PASSWORD)
+                vm.onBackPressed()
+                assertTrue(vm.uiState.value.showExitDialog)
+
+                vm.discardChanges()
+
+                with(vm.uiState.value) {
+                    assertFalse(isEditing)
+                    assertFalse(showExitDialog)
+                    assertEquals(existing.name, name)
+                    assertEquals(emptySet<String>(), revealedFields)
+                }
+                assertFalse(vm.exitRequested())
+            }
+
+        @Test
+        fun save_showsTheSavedRecordWithoutLeaving() =
+            runTest {
+                val vm = viewModel(existing.id)
+                vm.startEditing()
+                vm.onNameChange(" Mail 2 ")
+
+                vm.save()
+                advanceUntilIdle()
+
+                with(vm.uiState.value) {
+                    assertFalse(isEditing)
+                    assertEquals("Mail 2", name)
+                    assertFalse(canSave)
+                }
+                assertFalse(vm.exitRequested())
+
+                // What was saved is now what changes are measured against.
+                vm.startEditing()
+                vm.onNameChange("Mail 2")
+                assertFalse(vm.uiState.value.canSave)
+            }
+
+        @Test
         fun onBackPressed_whileLoading_exits() =
             runTest {
-                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id)
+                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, existing.id, RecordType.LOGIN)
                 assertTrue(vm.uiState.value.isLoading)
 
                 vm.onBackPressed()
 
                 assertTrue(vm.exitRequested())
+            }
+    }
+
+    @Nested
+    inner class TypedRecords {
+        private val card =
+            Record(
+                id = 9,
+                uuid = "card-uuid",
+                created = 1_000,
+                modified = 2_000,
+                type = RecordType.CARD,
+                name = "Visa",
+                fields = mapOf(RecordField.NUMBER to "4111111111111111", RecordField.EXPIRY to "12/27"),
+            )
+
+        private fun TestScope.newRecord(type: RecordType) =
+            EditRecordViewModel(recordRepository, tagRepository, eventBus, null, type).also { advanceUntilIdle() }
+
+        @Test
+        fun newRecord_hasTheTypePicked() =
+            runTest {
+                assertEquals(RecordType.DOCUMENT, newRecord(RecordType.DOCUMENT).uiState.value.type)
+            }
+
+        @Test
+        fun canSave_needsTheTypesRequiredField() =
+            runTest {
+                val vm = newRecord(RecordType.CARD)
+                vm.onNameChange("Visa")
+                vm.onFieldChange(RecordField.CARDHOLDER, "ANNA")
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.NUMBER, "4111")
+                assertTrue(vm.uiState.value.canSave)
+            }
+
+        @Test
+        fun document_canBeSavedWithItsFullName() =
+            runTest {
+                val vm = newRecord(RecordType.DOCUMENT)
+                vm.onNameChange("Me")
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.FULL_NAME, "Anna Petrova")
+                assertTrue(vm.uiState.value.canSave)
+            }
+
+        @Test
+        fun openWifi_canBeSavedWithItsNameAlone() =
+            runTest {
+                val vm = newRecord(RecordType.WIFI)
+                vm.onNameChange("Home")
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.SSID, "Home 5G")
+                assertTrue(vm.uiState.value.canSave)
+            }
+
+        @Test
+        fun bankAccount_keepsTheAccountNumberWithoutSpaces() =
+            runTest {
+                val vm = newRecord(RecordType.BANK_ACCOUNT)
+
+                vm.onFieldChange(RecordField.IBAN, "PL61 1090 1014 0000 0712 1981 2874")
+
+                assertEquals("PL61109010140000071219812874", vm.uiState.value.field(RecordField.IBAN))
+            }
+
+        @Test
+        fun onFieldChange_normalizesByKindAndIgnoresOtherTypesFields() =
+            runTest {
+                val vm = newRecord(RecordType.CARD)
+
+                vm.onFieldChange(RecordField.NUMBER, "4111 1111")
+                vm.onFieldChange(RecordField.EXPIRY, "1227")
+                vm.onFieldChange(RecordField.PASSWORD, "not a card field")
+
+                assertEquals(mapOf(RecordField.NUMBER to "41111111", RecordField.EXPIRY to "12/27"), vm.uiState.value.fields)
+            }
+
+        @Test
+        fun save_keepsTypeAndDropsBlankFields() =
+            runTest {
+                val saved = slot<Record>()
+                coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
+                val vm = newRecord(RecordType.NOTE)
+                vm.onNameChange("Wi-Fi")
+                vm.onFieldChange(RecordField.TEXT, "  ssid: home\npass: 42  ")
+
+                vm.save()
+                advanceUntilIdle()
+
+                assertEquals(RecordType.NOTE, saved.captured.type)
+                assertEquals(mapOf(RecordField.TEXT to "  ssid: home\npass: 42  "), saved.captured.fields, "hidden text is kept verbatim")
+            }
+
+        @Test
+        fun save_trimsVisibleFields() =
+            runTest {
+                val saved = slot<Record>()
+                coEvery { recordRepository.saveRecord(capture(saved)) } returns Result.success(Unit)
+                val vm = newRecord(RecordType.DOCUMENT)
+                vm.onNameChange("ID card")
+                vm.onFieldChange(RecordField.FULL_NAME, " Anna Nowak ")
+                vm.onFieldChange(RecordField.NUMBER, " ABA 123456 ")
+                vm.onFieldChange(RecordField.ISSUED_BY, "   ")
+
+                vm.save()
+                advanceUntilIdle()
+
+                assertEquals(mapOf(RecordField.FULL_NAME to "Anna Nowak", RecordField.NUMBER to "ABA 123456"), saved.captured.fields)
+            }
+
+        @Test
+        fun existingRecord_keepsItsTypeAndTracksFieldChanges() =
+            runTest {
+                coEvery { recordRepository.getRecordById(card.id) } returns Result.success(card)
+                val vm = EditRecordViewModel(recordRepository, tagRepository, eventBus, card.id, RecordType.LOGIN)
+                advanceUntilIdle()
+
+                assertEquals(RecordType.CARD, vm.uiState.value.type)
+                assertEquals(card.fields, vm.uiState.value.fields)
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.CVV, "123")
+                assertTrue(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.CVV, "")
+                assertFalse(vm.uiState.value.canSave, "a field cleared again is no change")
+            }
+
+        @Test
+        fun toggleFieldVisibility_revealsOneFieldAtATime() =
+            runTest {
+                val vm = newRecord(RecordType.CARD)
+
+                vm.toggleFieldVisibility(RecordField.NUMBER)
+                assertEquals(setOf(RecordField.NUMBER), vm.uiState.value.revealedFields)
+
+                vm.toggleFieldVisibility(RecordField.CVV)
+                vm.toggleFieldVisibility(RecordField.NUMBER)
+                assertEquals(setOf(RecordField.CVV), vm.uiState.value.revealedFields)
             }
     }
 }

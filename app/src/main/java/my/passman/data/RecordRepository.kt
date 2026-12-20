@@ -17,8 +17,6 @@ class RecordRepository @Inject constructor(
 
     suspend fun getRecordsList(): Result<List<Record>> = resultOf { recordDao.getRecordsList() }
 
-    fun searchRecords(query: String): Flow<Result<List<RecordWithTag>>> = recordDao.searchRecords(query).asResult()
-
     suspend fun getRecordById(id: Long): Result<Record?> = resultOf { recordDao.getRecordById(id) }
 
     /**

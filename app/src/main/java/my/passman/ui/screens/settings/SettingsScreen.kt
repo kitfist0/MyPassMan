@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -110,6 +112,7 @@ fun SettingsScreen(
         when (state.sortOrder) {
             SortOrder.BY_NAME -> stringResource(R.string.sort_alphabetical)
             SortOrder.BY_TAG -> stringResource(R.string.sort_tag)
+            SortOrder.BY_TYPE -> stringResource(R.string.sort_type)
             SortOrder.BY_CREATED -> stringResource(R.string.sort_creation_time)
             SortOrder.BY_MODIFIED -> stringResource(R.string.sort_modified_time)
         }
@@ -209,6 +212,14 @@ fun SettingsScreen(
                     selected = state.sortOrder == SortOrder.BY_TAG,
                     onClick = {
                         viewModel.onSortOrderChange(SortOrder.BY_TAG)
+                        viewModel.dismissSortDialog()
+                    },
+                )
+                SettingsOptionRow(
+                    label = stringResource(R.string.sort_type),
+                    selected = state.sortOrder == SortOrder.BY_TYPE,
+                    onClick = {
+                        viewModel.onSortOrderChange(SortOrder.BY_TYPE)
                         viewModel.dismissSortDialog()
                     },
                 )
@@ -354,6 +365,7 @@ fun SettingsScreen(
                     onValueChange = { password = it },
                     label = { Text(stringResource(R.string.label_secret)) },
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     trailingIcon = {
                         val image = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
                         val description =

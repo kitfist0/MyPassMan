@@ -15,11 +15,21 @@ class ServiceDomainsTest {
         "Work VPN vpn.company.co.uk, vpn.company.co.uk",
         "GitHub, github.com",
         "  google  , google.com",
-        "Sberbank Online, sberbank.ru",
+        "HSBC Premier, hsbc.com",
+        "Bank of America Visa, bankofamerica.com",
+        "Capital One, capitalone.com",
+        "Crédit Agricole card, credit-agricole.com",
+        "ING account, ing.com",
+        "Revolut (EUR), revolut.com",
         "Steam (main), steampowered.com",
         "Госуслуги, gosuslugi.ru",
         "ВКонтакте, vk.com",
         "Jira, atlassian.com",
+        "Yahoo Mail, yahoo.com",
+        "Tutanota, tuta.com",
+        "Bluesky, bsky.app",
+        "Facebook Messenger, messenger.com",
+        "Signal (backup PIN), signal.org",
     )
     fun findsTheDomain(
         name: String,
@@ -29,7 +39,7 @@ class ServiceDomainsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["Home WiFi", "Router", "", "   ", "Pin 1.5", "anna@", "Unknown Service"])
+    @ValueSource(strings = ["Home WiFi", "Router", "", "   ", "Pin 1.5", "anna@", "Unknown Service", "DB admin"])
     fun noDomain_forNamesThatNameNoKnownService(name: String) {
         assertNull(ServiceDomains.of(name))
     }

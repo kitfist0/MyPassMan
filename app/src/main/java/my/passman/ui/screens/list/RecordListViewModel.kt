@@ -47,14 +47,10 @@ class RecordListViewModel @Inject constructor(
         ) { query, sort, tagUuid ->
             Triple(query, sort, tagUuid)
         }.flatMapLatest { (query, sort, tagUuid) ->
-            val flow =
-                if (query.isBlank()) {
-                    recordRepository.getAllRecords()
-                } else {
-                    recordRepository.searchRecords(query)
-                }
-            flow.valuesOrReport(eventBus, emptyList()).map { list ->
-                val filtered = if (tagUuid != null) list.filter { it.tag?.uuid == tagUuid } else list
+            // Searched here rather than in SQL: the fields are stored as one JSON value, and only
+            // some of them may be searched (see FieldSpec.searchable).
+            recordRepository.getAllRecords().valuesOrReport(eventBus, emptyList()).map { list ->
+                val filtered = list.filter { (tagUuid == null || it.tag?.uuid == tagUuid) && it.record.matches(query) }
                 when (sort) {
                     SortOrder.BY_NAME -> filtered.sortedBy { it.record.name.lowercase() }
                     SortOrder.BY_TAG ->
@@ -62,6 +58,8 @@ class RecordListViewModel @Inject constructor(
                             compareBy<RecordWithTag, String?>(nullsLast()) { it.tag?.name?.lowercase() }
                                 .thenBy { it.record.name.lowercase() },
                         )
+                    SortOrder.BY_TYPE ->
+                        filtered.sortedWith(compareBy<RecordWithTag> { it.record.type }.thenBy { it.record.name.lowercase() })
                     SortOrder.BY_CREATED -> filtered.sortedByDescending { it.record.created }
                     SortOrder.BY_MODIFIED -> filtered.sortedByDescending { it.record.modified }
                 }
@@ -72,6 +70,7 @@ class RecordListViewModel @Inject constructor(
         val availableTags: List<Tag>,
         val selectedTagUuid: String?,
         val hasShownLongPressHint: Boolean,
+        val sortOrder: SortOrder,
     )
 
     private val listExtras: Flow<ListExtras> =
@@ -79,8 +78,9 @@ class RecordListViewModel @Inject constructor(
             allTags,
             _selectedTagUuid,
             settingsRepository.hasShownLongPressHint,
-        ) { tags, selectedTagUuid, hasShownLongPressHint ->
-            ListExtras(tags, selectedTagUuid, hasShownLongPressHint)
+            sortOrder,
+        ) { tags, selectedTagUuid, hasShownLongPressHint, sort ->
+            ListExtras(tags, selectedTagUuid, hasShownLongPressHint, sort)
         }
 
     val uiState: StateFlow<RecordListScreenState> =
@@ -100,6 +100,7 @@ class RecordListViewModel @Inject constructor(
                 availableTags = extras.availableTags,
                 selectedTagUuid = extras.selectedTagUuid,
                 showLongPressHint = recordsList?.isNotEmpty() == true && !extras.hasShownLongPressHint,
+                groupedByType = extras.sortOrder == SortOrder.BY_TYPE,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), RecordListScreenState())
 

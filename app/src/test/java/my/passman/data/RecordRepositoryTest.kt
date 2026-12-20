@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test
 
 class RecordRepositoryTest {
     private val record =
-        Record(
+        Record.ofLogin(
             id = 7,
             uuid = "uuid-7",
             created = 1L,
@@ -51,13 +51,10 @@ class RecordRepositoryTest {
     fun reads_delegateToDao() =
         runTest {
             val all = listOf(RecordWithTag(record, null))
-            val found = emptyList<RecordWithTag>()
             every { recordDao.getAllRecords() } returns flowOf(all)
-            every { recordDao.searchRecords("ba") } returns flowOf(found)
             every { recordDao.hasRecords() } returns flowOf(true)
 
             assertEquals(Result.success(all), repository.getAllRecords().first())
-            assertEquals(Result.success(found), repository.searchRecords("ba").first())
             assertEquals(Result.success(true), repository.hasRecords().first())
             assertEquals(Result.success(record), repository.getRecordById(record.id))
         }
