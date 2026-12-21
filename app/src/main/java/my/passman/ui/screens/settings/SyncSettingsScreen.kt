@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.SyncProvider
+import my.passman.ui.components.HintBanner
 import my.passman.ui.components.readableContentWidth
 import my.passman.ui.screens.pin.PinMode
 import my.passman.ui.screens.pin.PinScreen
@@ -409,6 +410,14 @@ private fun SyncOffContent(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    Spacer(modifier = Modifier.height(16.dp))
+    // Looks like Settings' PIN hint, but stays: it is a fact about Google Drive, not advice to act on.
+    HintBanner(
+        text = stringResource(R.string.sync_provider_google_drive_closed_testing),
+        modifier = Modifier.padding(horizontal = 16.dp),
+        containerColor = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
     )
 }
 

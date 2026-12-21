@@ -185,6 +185,7 @@
     <string name="settings_drive_sync_now">Sync now</string>
     <string name="sync_provider_none">Off</string>
     <string name="sync_provider_google_drive">Google Drive</string>
+    <string name="sync_provider_google_drive_closed_testing">Google Drive is for now open only to closed testing participants, as Google Play rules require.</string>
     <string name="sync_provider_yandex_disk">Yandex Disk</string>
     <string name="sync_passphrase_title">Set Sync Passphrase</string>
     <string name="sync_passphrase_message">This passphrase encrypts your data before it\'s uploaded to the cloud. Enter the same passphrase on every device you sync.</string>

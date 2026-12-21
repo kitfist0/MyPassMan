@@ -185,6 +185,7 @@
     <string name="settings_drive_sync_now">Синхронизировать сейчас</string>
     <string name="sync_provider_none">Выключено</string>
     <string name="sync_provider_google_drive">Google Диск</string>
+    <string name="sync_provider_google_drive_closed_testing">Google Drive пока доступен только участникам закрытого тестирования — таковы правила Google Play.</string>
     <string name="sync_provider_yandex_disk">Яндекс Диск</string>
     <string name="sync_passphrase_title">Установка пароля синхронизации</string>
     <string name="sync_passphrase_message">Эта кодовая фраза шифрует данные перед загрузкой в облако. Используйте одну и ту же фразу на всех устройствах.</string>
