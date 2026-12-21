@@ -109,11 +109,44 @@ android {
     }
 }
 
+/**
+ * Copies the Russian resources (values-ru) under the qualifiers of the languages named in
+ * [languages], so their speakers get Russian rather than the English default, from one source.
+ */
+abstract class CopyRussianResources : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val russian: DirectoryProperty
+
+    @get:Input
+    abstract val languages: ListProperty<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        languages.get().forEach { language ->
+            russian.get().asFile.copyRecursively(out.resolve("values-$language"))
+        }
+    }
+}
+
+// Ukrainian, Belarusian and Kazakh: the app has no strings of its own for them yet.
+val copyRussianResources =
+    tasks.register<CopyRussianResources>("copyRussianResources") {
+        russian.set(layout.projectDirectory.dir("src/main/res/values-ru"))
+        languages.set(listOf("uk", "be", "kk"))
+    }
+
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             output.outputFileName.set(artifactFileName(android.defaultConfig.versionName, variant.name, "apk"))
         }
+        variant.sources.res?.addGeneratedSourceDirectory(copyRussianResources, CopyRussianResources::outputDir)
     }
 }
 
