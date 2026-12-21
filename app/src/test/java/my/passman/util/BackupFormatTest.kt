@@ -42,7 +42,7 @@ class BackupFormatTest {
                 "CARD: cardholder, number, expiry, cvv, pin",
                 "BANK_ACCOUNT: accountHolder, iban, swift",
                 "DOCUMENT: fullName, number, issuedBy, issueDate, expiryDate, birthDate, email, phone, address",
-                "WIFI: ssid, password",
+                "WIFI: ssid, password, security, hidden",
             ),
             RecordType.entries.map { type -> "$type: " + type.fields.joinToString { it.key } },
         )

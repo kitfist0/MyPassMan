@@ -14,6 +14,7 @@ import my.passman.data.FieldKind
 import my.passman.data.Record
 import my.passman.data.RecordField
 import my.passman.data.RecordType
+import my.passman.data.WifiSecurity
 
 /** How record types and their fields are named and shown. */
 object RecordTypeUi {
@@ -89,7 +90,18 @@ object RecordTypeUi {
             RecordField.IBAN -> R.string.label_iban
             RecordField.SWIFT -> R.string.label_swift
             RecordField.SSID -> R.string.label_ssid
+            RecordField.SECURITY -> R.string.label_wifi_security
+            RecordField.HIDDEN -> R.string.label_wifi_hidden
             else -> error("No label for field $key")
+        }
+
+    /** A Wi-Fi security as the list of them names it. */
+    @StringRes
+    fun securityLabel(security: WifiSecurity): Int =
+        when (security) {
+            WifiSecurity.WPA -> R.string.wifi_security_wpa
+            WifiSecurity.WPA3 -> R.string.wifi_security_wpa3
+            WifiSecurity.WEP -> R.string.wifi_security_wep
         }
 
     /** What the empty field shows how to type, if anything. */

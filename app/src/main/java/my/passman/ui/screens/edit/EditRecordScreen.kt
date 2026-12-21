@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -39,10 +41,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
+import my.passman.data.FLAG_ON
 import my.passman.data.FieldKind
 import my.passman.data.FieldSpec
 import my.passman.data.IsoDate
 import my.passman.data.RecordType
+import my.passman.data.WifiSecurity
 import my.passman.data.isComplete
 import my.passman.data.normalize
 import my.passman.ui.components.DialogWidthProperties
@@ -346,9 +350,20 @@ private fun RecordFieldInput(
 ) {
     val kind = spec.kind
     val label = stringResource(RecordTypeUi.fieldLabel(type, spec.key))
-    if (kind == FieldKind.DATE) {
-        DateFieldInput(label = label, value = value, onValueChange = onValueChange, modifier = modifier)
-        return
+    when (kind) {
+        FieldKind.DATE -> {
+            DateFieldInput(label = label, value = value, onValueChange = onValueChange, modifier = modifier)
+            return
+        }
+        FieldKind.WIFI_SECURITY -> {
+            SecurityFieldInput(label = label, value = value, onValueChange = onValueChange, modifier = modifier)
+            return
+        }
+        FieldKind.FLAG -> {
+            FlagFieldInput(label = label, value = value, onValueChange = onValueChange, modifier = modifier)
+            return
+        }
+        else -> Unit
     }
     val context = LocalContext.current
     val copiedToast = fieldCopiedToast(spec.key, label)
@@ -419,6 +434,68 @@ private fun RecordFieldInput(
     )
 }
 
+/** A Wi-Fi security, picked from the ones there are. */
+@Composable
+private fun SecurityFieldInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = stringResource(RecordTypeUi.securityLabel(WifiSecurity.of(value))),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+            modifier =
+                Modifier
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                    .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            WifiSecurity.entries.forEach { security ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(RecordTypeUi.securityLabel(security))) },
+                    onClick = {
+                        onValueChange(security.value)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** A switch the whole row turns, as a settings row does. */
+@Composable
+private fun FlagFieldInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val on = value == FLAG_ON
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .toggleable(value = on, role = Role.Switch, onValueChange = { onValueChange(if (it) FLAG_ON else "") })
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = null)
+    }
+}
+
 /**
  * Secrets keep a password keyboard while shown too, so the keyboard neither suggests nor remembers them.
  * A secret note is the exception: it needs line breaks, which a password keyboard does not type.
@@ -432,7 +509,7 @@ private fun FieldKind.keyboardType(hidden: Boolean): KeyboardType =
         FieldKind.PHONE -> KeyboardType.Phone
         FieldKind.CARD_NUMBER, FieldKind.PIN -> KeyboardType.NumberPassword
         FieldKind.EXPIRY, FieldKind.DATE -> KeyboardType.Number
-        FieldKind.TEXT, FieldKind.MULTILINE, FieldKind.IBAN -> KeyboardType.Text
+        FieldKind.TEXT, FieldKind.MULTILINE, FieldKind.IBAN, FieldKind.WIFI_SECURITY, FieldKind.FLAG -> KeyboardType.Text
     }
 
 /** Shows "PL61109010140000071219812874" as "PL61 1090 1014 0000 0712 1981 2874", as banks print it. */

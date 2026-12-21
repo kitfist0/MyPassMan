@@ -69,6 +69,8 @@ enum class RecordType(
             listOf(
                 FieldSpec(RecordField.SSID, FieldKind.TEXT, required = true, searchable = true),
                 FieldSpec(RecordField.PASSWORD, FieldKind.PASSWORD),
+                FieldSpec(RecordField.SECURITY, FieldKind.WIFI_SECURITY),
+                FieldSpec(RecordField.HIDDEN, FieldKind.FLAG),
             ),
         copyField = RecordField.PASSWORD,
     ),
@@ -113,6 +115,32 @@ enum class FieldKind(
 
     /** An account number, IBAN or domestic: letters and digits, kept without spaces so it copies clean. */
     IBAN,
+
+    /** A [WifiSecurity], picked from a list, kept by its [WifiSecurity.value]. */
+    WIFI_SECURITY,
+
+    /** On or off, switched rather than typed: kept as [FLAG_ON], or left out when off. */
+    FLAG,
+}
+
+/** What a [FieldKind.FLAG] that is on holds. */
+const val FLAG_ON = "true"
+
+/**
+ * How a Wi-Fi network checks its password. [WPA] covers WPA2 as well and is what almost every
+ * network uses, so it is the one left unsaid: its [value] is empty, and so is a record's field.
+ */
+enum class WifiSecurity(
+    val value: String,
+) {
+    WPA(""),
+    WPA3("wpa3"),
+    WEP("wep"),
+    ;
+
+    companion object {
+        fun of(value: String): WifiSecurity = entries.firstOrNull { it.value == value } ?: WPA
+    }
 }
 
 /** Keys of [Record.fields]. They are stored in the vault and in backups: don't rename them. */
@@ -138,6 +166,8 @@ object RecordField {
     const val IBAN = "iban"
     const val SWIFT = "swift"
     const val SSID = "ssid"
+    const val SECURITY = "security"
+    const val HIDDEN = "hidden"
 }
 
 /**
@@ -151,6 +181,8 @@ fun FieldKind.normalize(input: String): String =
         FieldKind.EXPIRY -> input.expiryDigits().asExpiry()
         FieldKind.DATE -> input.takeIf { IsoDate.toUtcMillis(it) != null }.orEmpty()
         FieldKind.IBAN -> input.filter(Char::isLetterOrDigit).uppercase().take(IBAN_CHARS)
+        FieldKind.WIFI_SECURITY -> WifiSecurity.of(input).value
+        FieldKind.FLAG -> if (input == FLAG_ON) input else ""
         else -> if (multiline) input else input.replace("\n", "")
     }
 

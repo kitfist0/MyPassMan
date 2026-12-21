@@ -50,6 +50,22 @@ class RecordTypeTest {
     }
 
     @Test
+    fun normalize_keepsOnlyAKnownWifiSecurity_andLeavesWpaUnsaid() {
+        assertEquals("wpa3", FieldKind.WIFI_SECURITY.normalize("wpa3"))
+        assertEquals("wep", FieldKind.WIFI_SECURITY.normalize("wep"))
+        assertEquals("", FieldKind.WIFI_SECURITY.normalize(""))
+        assertEquals("", FieldKind.WIFI_SECURITY.normalize("wpa4"))
+        assertEquals(WifiSecurity.WPA, WifiSecurity.of("wpa4"))
+    }
+
+    @Test
+    fun normalize_keepsAFlagOnlyWhenOn() {
+        assertEquals(FLAG_ON, FieldKind.FLAG.normalize(FLAG_ON))
+        assertEquals("", FieldKind.FLAG.normalize("false"))
+        assertEquals("", FieldKind.FLAG.normalize(""))
+    }
+
+    @Test
     fun isComplete_wantsBothMonthAndYearOfAnExpiry() {
         assertTrue(FieldKind.EXPIRY.isComplete(""))
         assertTrue(FieldKind.EXPIRY.isComplete("12/27"))
