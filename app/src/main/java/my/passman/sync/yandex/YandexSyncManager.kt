@@ -1,251 +1,62 @@
 package my.passman.sync.yandex
 
-import kotlinx.coroutines.flow.first
-import my.passman.data.SettingsRepository
-import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
-import my.passman.data.VaultChangeTracker
-import my.passman.sync.SyncLock
+import my.passman.sync.BackupStore
+import my.passman.sync.CloudAccess
+import my.passman.sync.CloudBackend
+import my.passman.sync.CloudSync
 import my.passman.sync.SyncResult
-import my.passman.sync.recordSyncOutcome
-import my.passman.util.BackupManager
-import my.passman.util.NewerBackupFormatException
-import my.passman.util.runSuspendCatching
-import javax.crypto.BadPaddingException
 import javax.inject.Inject
 
-/**
- * Yandex Disk counterpart to [my.passman.sync.google.GoogleSyncManager] — same sync and conflict
- * policy and [SyncResult] contract, just talking to Yandex's App Folder
- * instead of Drive's `appDataFolder`. See that class for the policy rationale.
- */
+/** Syncs with the backup file in the app's Yandex Disk App Folder; the sync itself is [CloudSync]'s. */
 class YandexSyncManager @Inject constructor(
-    private val changeTracker: VaultChangeTracker,
-    private val backupManager: BackupManager,
-    private val settingsRepository: SettingsRepository,
+    private val cloudSync: CloudSync,
     private val yandexAuthManager: YandexAuthManager,
     private val yandexDiskApiClient: YandexDiskApiClient,
-    private val syncLock: SyncLock,
 ) {
+    private val backend =
+        object : CloudBackend<RemoteYandexFile> {
+            override val provider = SyncProvider.YANDEX_DISK
+
+            override suspend fun open(): CloudAccess<RemoteYandexFile> =
+                when (val authResult = yandexAuthManager.authorize()) {
+                    is YandexAuthResult.Authorized -> CloudAccess.Granted(YandexBackupStore(yandexDiskApiClient, authResult.accessToken))
+                    YandexAuthResult.LoginRequired -> CloudAccess.Refused(SyncResult.LoginRequired)
+                }
+
+            // The cached token was expired or revoked: the user has to log in again, not retry.
+            override fun resultFor(error: Throwable): SyncResult? = SyncResult.LoginRequired.takeIf { error is YandexUnauthorizedException }
+        }
+
     suspend fun getAccountEmail(accessToken: String): String? = yandexDiskApiClient.getAccountEmail(accessToken)
 
     /** Whether the account already holds a backup — decides how setup asks for the passphrase. */
     suspend fun hasRemoteBackup(accessToken: String): Boolean = yandexDiskApiClient.findBackupFile(accessToken) != null
 
-    suspend fun sync(): SyncResult = syncLock.withLock { syncLocked().also { settingsRepository.recordSyncOutcome(it) } }
+    suspend fun sync(): SyncResult = cloudSync.sync(backend)
 
-    private suspend fun syncLocked(): SyncResult {
-        if (settingsRepository.syncProvider.first() != SyncProvider.YANDEX_DISK) return SyncResult.Disabled
-        val passphrase =
-            settingsRepository.getSyncPassphrase() ?: run {
-                settingsRepository.setSyncProblem(SyncProblem.PASSPHRASE_UNAVAILABLE)
-                return SyncResult.Disabled
-            }
+    /** See [CloudSync.resetRemoteBackup]. */
+    suspend fun resetRemoteBackup(): SyncResult = cloudSync.resetRemoteBackup(backend)
 
-        // runSuspendCatching, not runCatching: the latter would turn coroutine cancellation
-        // into SyncResult.Failed. The passphrase is wiped in `finally` (not `.also`) so it
-        // is cleared even when cancellation propagates out of this block.
-        return try {
-            runSuspendCatching {
-                when (val authResult = yandexAuthManager.authorize()) {
-                    is YandexAuthResult.Authorized -> performSync(authResult.accessToken, passphrase)
-                    YandexAuthResult.LoginRequired -> SyncResult.LoginRequired
-                }
-            }.getOrElse { e ->
-                when (e) {
-                    is BadPaddingException -> SyncResult.InvalidPassphrase
-                    is NewerBackupFormatException -> SyncResult.AppUpdateRequired
-                    is YandexUnauthorizedException -> SyncResult.LoginRequired
-                    else -> SyncResult.Failed(e.message)
-                }
-            }
-        } finally {
-            passphrase.fill('\u0000')
-        }
-    }
+    /** See [CloudSync.deleteRemoteBackup]. */
+    suspend fun deleteRemoteBackup(): SyncResult = cloudSync.deleteRemoteBackup(backend)
+}
 
-    /**
-     * Deletes the existing remote backup (if any) and uploads a fresh copy encrypted
-     * with the currently stored passphrase. Intended for when the user can no longer
-     * remember the passphrase the remote backup was originally encrypted with.
-     */
-    suspend fun resetRemoteBackup(): SyncResult =
-        syncLock.withLock { resetRemoteBackupLocked().also { settingsRepository.recordSyncOutcome(it) } }
+/** The backup on Yandex Disk: one file at a fixed path, which every upload overwrites. */
+private class YandexBackupStore(
+    private val api: YandexDiskApiClient,
+    private val accessToken: String,
+) : BackupStore<RemoteYandexFile> {
+    override suspend fun find(): RemoteYandexFile? = api.findBackupFile(accessToken)
 
-    private suspend fun resetRemoteBackupLocked(): SyncResult {
-        if (settingsRepository.syncProvider.first() != SyncProvider.YANDEX_DISK) return SyncResult.Disabled
-        val passphrase = settingsRepository.getSyncPassphrase() ?: return SyncResult.Disabled
+    override suspend fun download(file: RemoteYandexFile): ByteArray = api.downloadBackup(accessToken)
 
-        // runSuspendCatching, not runCatching: the latter would turn coroutine cancellation
-        // into SyncResult.Failed. The passphrase is wiped in `finally` (not `.also`) so it
-        // is cleared even when cancellation propagates out of this block.
-        return try {
-            runSuspendCatching {
-                when (val authResult = yandexAuthManager.authorize()) {
-                    is YandexAuthResult.Authorized -> {
-                        val accessToken = authResult.accessToken
-                        if (yandexDiskApiClient.findBackupFile(accessToken) != null) {
-                            yandexDiskApiClient.deleteBackup(accessToken)
-                        }
-                        // A reset starts a new backup, possibly under a new passphrase: stamp it as new
-                        // content, so every other device sees the backup changed (and has to open it)
-                        // even if this vault's last change is the very state they last synced.
-                        changeTracker.recordChange {}
-                        val localChangedAt = changeTracker.changedAt()
-                        uploadLocal(accessToken, localChangedAt, passphrase)
-                        SyncResult.Uploaded
-                    }
-                    YandexAuthResult.LoginRequired -> SyncResult.LoginRequired
-                }
-            }.getOrElse { e ->
-                if (e is YandexUnauthorizedException) SyncResult.LoginRequired else SyncResult.Failed(e.message)
-            }
-        } finally {
-            passphrase.fill('\u0000')
-        }
-    }
+    override suspend fun upload(
+        replacing: RemoteYandexFile?,
+        encrypted: ByteArray,
+        contentTimestamp: Long,
+    ): RemoteYandexFile = api.uploadBackup(accessToken, encrypted, contentTimestamp)
 
-    /**
-     * Deletes the remote backup without touching the vault. Needs no passphrase. Sync stays
-     * linked: the caller unlinks it, or the next pass uploads a new backup.
-     */
-    suspend fun deleteRemoteBackup(): SyncResult =
-        syncLock.withLock {
-            if (settingsRepository.syncProvider.first() != SyncProvider.YANDEX_DISK) return@withLock SyncResult.Disabled
-            runSuspendCatching {
-                when (val authResult = yandexAuthManager.authorize()) {
-                    is YandexAuthResult.Authorized -> {
-                        yandexDiskApiClient.deleteBackup(authResult.accessToken)
-                        SyncResult.BackupDeleted
-                    }
-                    YandexAuthResult.LoginRequired -> SyncResult.LoginRequired
-                }
-            }.getOrElse { e ->
-                if (e is YandexUnauthorizedException) SyncResult.LoginRequired else SyncResult.Failed(e.message)
-            }
-        }
-
-    private suspend fun performSync(
-        accessToken: String,
-        passphrase: CharArray,
-    ): SyncResult {
-        val localChangedAt = changeTracker.changedAt()
-        val lastSyncedLocal = settingsRepository.lastSyncedLocalChangedAt.first() ?: -1L
-        val lastSyncedRemote = settingsRepository.lastSyncedContentTimestamp.first()
-
-        val remoteFile = yandexDiskApiClient.findBackupFile(accessToken)
-        val localChanged = localChangedAt != lastSyncedLocal
-        val remoteChanged = remoteFile != null && remoteFile.contentTimestamp != lastSyncedRemote
-
-        if (remoteFile != null && lastSyncedRemote == null) {
-            return linkExistingBackup(accessToken, remoteFile, localChangedAt, passphrase)
-        }
-
-        return when {
-            remoteFile == null -> {
-                uploadLocal(accessToken, localChangedAt, passphrase)
-                SyncResult.Uploaded
-            }
-
-            // Each side holds edits the other lacks: merge rather than let one side win, or the
-            // edits on the other side would be lost.
-            localChanged && remoteChanged ->
-                mergeRemote(accessToken, fetchRemote(accessToken, remoteFile, passphrase), passphrase)
-
-            remoteChanged -> {
-                downloadRemote(accessToken, remoteFile, localChangedAt, passphrase)
-                SyncResult.Downloaded
-            }
-
-            localChanged -> {
-                uploadLocal(accessToken, localChangedAt, passphrase)
-                SyncResult.Uploaded
-            }
-
-            else -> SyncResult.UpToDate
-        }
-    }
-
-    private suspend fun uploadLocal(
-        accessToken: String,
-        localChangedAt: Long,
-        passphrase: CharArray,
-    ) {
-        val payload = backupManager.exportPayload()
-        val encrypted = backupManager.encryptPayload(payload, passphrase)
-        val remote = yandexDiskApiClient.uploadBackup(accessToken, encrypted, localChangedAt)
-        settingsRepository.recordSyncSuccess(
-            localChangedAt = localChangedAt,
-            contentTimestamp = remote.contentTimestamp,
-        )
-    }
-
-    /**
-     * First sync against a backup this device has never synced with (a new link, or a backup made
-     * on another device). The two sides are unrelated, so "newer wins" would silently throw one of
-     * them away; the backup is decrypted first instead — which also proves the passphrase before
-     * anything is uploaded under it — then adopted as is if the vault is empty, or merged into the
-     * vault (see [BackupManager.mergeVault]) and the result uploaded.
-     */
-    private suspend fun linkExistingBackup(
-        accessToken: String,
-        remoteFile: RemoteYandexFile,
-        localChangedAt: Long,
-        passphrase: CharArray,
-    ): SyncResult {
-        val remotePayload = fetchRemote(accessToken, remoteFile, passphrase)
-        val localPayload = backupManager.exportPayload()
-        if (localPayload.records.isEmpty() && localPayload.tags.isEmpty()) {
-            applyRemote(remoteFile, remotePayload, localChangedAt)
-            return SyncResult.Downloaded
-        }
-        return mergeRemote(accessToken, remotePayload, passphrase)
-    }
-
-    /**
-     * Merges a fetched backup into the vault (see [BackupManager.mergeVault]) and uploads the
-     * result. Nothing edited on either side is lost, but deletions are not tracked: a record or tag
-     * deleted on one side comes back if the other side still has it.
-     */
-    private suspend fun mergeRemote(
-        accessToken: String,
-        remotePayload: BackupManager.BackupPayload,
-        passphrase: CharArray,
-    ): SyncResult {
-        backupManager.mergeVault(remotePayload)
-        uploadLocal(accessToken, changeTracker.changedAt(), passphrase)
-        return SyncResult.Merged
-    }
-
-    private suspend fun downloadRemote(
-        accessToken: String,
-        remoteFile: RemoteYandexFile,
-        localChangedAt: Long,
-        passphrase: CharArray,
-    ) {
-        applyRemote(remoteFile, fetchRemote(accessToken, remoteFile, passphrase), localChangedAt)
-    }
-
-    private suspend fun fetchRemote(
-        accessToken: String,
-        remoteFile: RemoteYandexFile,
-        passphrase: CharArray,
-    ): BackupManager.BackupPayload {
-        val encrypted = yandexDiskApiClient.downloadBackup(accessToken)
-        return backupManager.decryptPayload(encrypted, passphrase)
-    }
-
-    private suspend fun applyRemote(
-        remoteFile: RemoteYandexFile,
-        payload: BackupManager.BackupPayload,
-        localChangedAt: Long,
-    ) {
-        // Throws if the vault was edited while the backup was on its way in, so the edit is kept
-        // and goes up with the next sync.
-        backupManager.replaceVault(payload, changedAt = remoteFile.contentTimestamp, expectedChangedAt = localChangedAt)
-        settingsRepository.recordSyncSuccess(
-            localChangedAt = remoteFile.contentTimestamp,
-            contentTimestamp = remoteFile.contentTimestamp,
-        )
-    }
+    // The client treats a missing file as already deleted.
+    override suspend fun deleteAll() = api.deleteBackup(accessToken)
 }

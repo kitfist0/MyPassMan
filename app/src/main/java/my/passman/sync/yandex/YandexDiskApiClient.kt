@@ -1,5 +1,6 @@
 package my.passman.sync.yandex
 
+import my.passman.sync.RemoteBackup
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Response
@@ -10,8 +11,8 @@ import javax.inject.Inject
 
 data class RemoteYandexFile(
     val path: String,
-    val contentTimestamp: Long,
-)
+    override val contentTimestamp: Long,
+) : RemoteBackup
 
 /** Yandex rejected the cached OAuth token (expired or revoked), so the user has to log in again. */
 class YandexUnauthorizedException : IOException("Yandex Disk rejected the access token")

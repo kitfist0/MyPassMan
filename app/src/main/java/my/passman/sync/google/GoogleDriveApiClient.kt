@@ -7,14 +7,15 @@ import com.google.api.client.json.JsonFactory
 import com.google.api.services.drive.Drive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import my.passman.sync.RemoteBackup
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import com.google.api.services.drive.model.File as DriveFile
 
 data class RemoteBackupFile(
     val id: String,
-    val contentTimestamp: Long,
-)
+    override val contentTimestamp: Long,
+) : RemoteBackup
 
 /**
  * Drive v3 client scoped to a single fixed file in the app's hidden
