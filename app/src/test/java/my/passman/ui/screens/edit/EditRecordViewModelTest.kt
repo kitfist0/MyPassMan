@@ -612,6 +612,20 @@ class EditRecordViewModelTest {
             }
 
         @Test
+        fun incompleteExpiry_cannotBeSaved() =
+            runTest {
+                val vm = newRecord(RecordType.CARD)
+                vm.onNameChange("Revolut")
+                vm.onFieldChange(RecordField.NUMBER, "4111111111111111")
+
+                vm.onFieldChange(RecordField.EXPIRY, "122")
+                assertFalse(vm.uiState.value.canSave)
+
+                vm.onFieldChange(RecordField.EXPIRY, "1227")
+                assertTrue(vm.uiState.value.canSave)
+            }
+
+        @Test
         fun save_keepsTypeAndDropsBlankFields() =
             runTest {
                 val saved = slot<Record>()

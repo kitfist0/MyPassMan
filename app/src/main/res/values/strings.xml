@@ -59,6 +59,7 @@
     <string name="save">Save</string>
     <string name="edit">Edit</string>
     <string name="open_website">Open website</string>
+    <string name="expiry_incomplete">Enter the month and year as MM/YY</string>
     <string name="share_wifi_qr">Share with a QR code</string>
     <string name="wifi_qr_hint">Point the other phone’s camera at the code to join this network.</string>
     <string name="wifi_qr_description">QR code to join %1$s</string>

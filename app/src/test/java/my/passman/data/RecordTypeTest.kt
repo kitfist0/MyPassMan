@@ -31,6 +31,35 @@ class RecordTypeTest {
     }
 
     @Test
+    fun normalize_takesOnlyDigitsThatMakeAMonth() {
+        assertEquals("1", FieldKind.EXPIRY.normalize("13"))
+        assertEquals("0", FieldKind.EXPIRY.normalize("00"))
+        assertEquals("1", FieldKind.EXPIRY.normalize("1328"))
+        assertEquals("01", FieldKind.EXPIRY.normalize("01"))
+        assertEquals("10/30", FieldKind.EXPIRY.normalize("1030"))
+    }
+
+    @Test
+    fun normalize_readsASingleDigitMonthAsOneAlready() {
+        assertEquals("05", FieldKind.EXPIRY.normalize("5"))
+        assertEquals("05/27", FieldKind.EXPIRY.normalize("527"))
+        assertEquals("01", FieldKind.EXPIRY.normalize("1/"))
+        // A lone 1 may still become 10, 11 or 12; a lone 0 is half of a month.
+        assertEquals("1", FieldKind.EXPIRY.normalize("1"))
+        assertEquals("0", FieldKind.EXPIRY.normalize("0"))
+    }
+
+    @Test
+    fun isComplete_wantsBothMonthAndYearOfAnExpiry() {
+        assertTrue(FieldKind.EXPIRY.isComplete(""))
+        assertTrue(FieldKind.EXPIRY.isComplete("12/27"))
+        assertFalse(FieldKind.EXPIRY.isComplete("12/2"))
+        assertFalse(FieldKind.EXPIRY.isComplete("1"))
+        assertFalse(FieldKind.EXPIRY.isComplete("13/27"))
+        assertTrue(FieldKind.TEXT.isComplete("1"))
+    }
+
+    @Test
     fun normalize_keepsOnlyRealIsoDays() {
         assertEquals("2024-02-29", FieldKind.DATE.normalize("2024-02-29"))
         assertEquals("", FieldKind.DATE.normalize("2025-02-29"))

@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -42,6 +43,7 @@ import my.passman.data.FieldKind
 import my.passman.data.FieldSpec
 import my.passman.data.IsoDate
 import my.passman.data.RecordType
+import my.passman.data.isComplete
 import my.passman.data.normalize
 import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.RecordBoundsTransform
@@ -356,6 +358,9 @@ private fun RecordFieldInput(
     // the cursor goes after it, not where the typed text would have put it.
     var input by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (input.text != value) input = TextFieldValue(value, TextRange(value.length))
+    // Said only once the field is left: while typing, "12/2" is on its way to "12/27".
+    var focused by remember { mutableStateOf(false) }
+    val incomplete = !focused && !kind.isComplete(value)
     OutlinedTextField(
         value = input,
         onValueChange = { typed ->
@@ -365,7 +370,9 @@ private fun RecordFieldInput(
         },
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it) } },
-        modifier = modifier.fillMaxWidth(),
+        isError = incomplete,
+        supportingText = if (incomplete) ({ Text(stringResource(R.string.expiry_incomplete)) }) else null,
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         visualTransformation =
             when {
                 hidden -> PasswordVisualTransformation()

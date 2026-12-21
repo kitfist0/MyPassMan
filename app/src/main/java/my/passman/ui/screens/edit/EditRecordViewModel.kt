@@ -16,6 +16,7 @@ import my.passman.data.Record
 import my.passman.data.RecordRepository
 import my.passman.data.RecordType
 import my.passman.data.TagRepository
+import my.passman.data.isComplete
 import my.passman.data.normalize
 import my.passman.ui.AppEventBus
 import my.passman.ui.reportVaultError
@@ -75,6 +76,7 @@ class EditRecordViewModel @AssistedInject constructor(
                         newState.type.fields
                             .filter { it.required }
                             .all { newState.field(it.key).isNotBlank() } &&
+                        newState.type.fields.all { it.kind.isComplete(newState.field(it.key)) } &&
                         (newState.recordId == null || newState.hasChanges()),
             )
         }

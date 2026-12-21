@@ -148,7 +148,7 @@ fun FieldKind.normalize(input: String): String =
     when (this) {
         FieldKind.CARD_NUMBER -> input.digits(CARD_NUMBER_DIGITS)
         FieldKind.PIN -> input.digits(PIN_DIGITS)
-        FieldKind.EXPIRY -> input.digits(EXPIRY_DIGITS).asExpiry()
+        FieldKind.EXPIRY -> input.expiryDigits().asExpiry()
         FieldKind.DATE -> input.takeIf { IsoDate.toUtcMillis(it) != null }.orEmpty()
         FieldKind.IBAN -> input.filter(Char::isLetterOrDigit).uppercase().take(IBAN_CHARS)
         else -> if (multiline) input else input.replace("\n", "")
@@ -156,8 +156,32 @@ fun FieldKind.normalize(input: String): String =
 
 private fun String.digits(max: Int) = filter(Char::isDigit).take(max)
 
+/**
+ * Whether [value] is whole: an expiry needs both its month and its year. Fields of other kinds
+ * hold whatever they hold.
+ */
+fun FieldKind.isComplete(value: String): Boolean = this != FieldKind.EXPIRY || value.isEmpty() || FULL_EXPIRY.matches(value)
+
+private val FULL_EXPIRY = Regex("""(0[1-9]|1[0-2])/\d{2}""")
+
+/**
+ * The digits of an expiry, as far as they make a month: "5" can only be May, so it becomes "05", as
+ * does "1/"; a second digit that would make no month ("13", "00") is not taken, nor anything after it.
+ */
+private fun String.expiryDigits(): String {
+    val digits = filter(Char::isDigit).take(EXPIRY_DIGITS)
+    if (digits.isEmpty()) return digits
+    val singleDigitMonth = digits[0] > '1' || (digits.length == 1 && getOrNull(indexOf(digits[0]) + 1) == '/')
+    val padded = if (singleDigitMonth) ("0" + digits).take(EXPIRY_DIGITS) else digits
+    if (padded.length < 2) return padded
+    val month = padded.take(2).toInt()
+    return if (month in 1..MONTHS) padded else padded.take(1)
+}
+
 /** "MM/YY" from "MMYY", as far as typed: the slash once the year begins. */
 private fun String.asExpiry(): String = if (length > 2) substring(0, 2) + "/" + substring(2) else this
+
+private const val MONTHS = 12
 
 private const val CARD_NUMBER_DIGITS = 19
 private const val PIN_DIGITS = 8
