@@ -115,7 +115,6 @@ class SettingsViewModel @Inject constructor(
                 showSortDialog = dialogState.showSortDialog,
                 showThemeDialog = dialogState.showThemeDialog,
                 showAutoLockDialog = dialogState.showAutoLockDialog,
-                showAboutDialog = dialogState.showAboutDialog,
                 showBackupPasswordDialog = dialogState.showBackupPasswordDialog,
                 showDisablePinDialog = dialogState.showDisablePinDialog,
                 backupMode = dialogState.backupMode,
@@ -134,7 +133,6 @@ class SettingsViewModel @Inject constructor(
         val showSortDialog: Boolean = false,
         val showThemeDialog: Boolean = false,
         val showAutoLockDialog: Boolean = false,
-        val showAboutDialog: Boolean = false,
         val showBackupPasswordDialog: Boolean = false,
         val showDisablePinDialog: Boolean = false,
         val backupMode: BackupMode? = null,
@@ -323,14 +321,6 @@ class SettingsViewModel @Inject constructor(
 
     fun dismissThemeDialog() {
         _dialogState.update { it.copy(showThemeDialog = false) }
-    }
-
-    fun showAboutDialog() {
-        _dialogState.update { it.copy(showAboutDialog = true) }
-    }
-
-    fun dismissAboutDialog() {
-        _dialogState.update { it.copy(showAboutDialog = false) }
     }
 
     fun dismissBackupPasswordDialog() {

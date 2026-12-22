@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,24 +16,17 @@ import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -47,16 +38,10 @@ import my.passman.R
 import my.passman.data.AppTheme
 import my.passman.data.AutoLockTimeout
 import my.passman.data.SortOrder
-import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.GroupCard
 import my.passman.ui.components.HintBanner
-import my.passman.ui.components.dialogWidth
 import my.passman.util.BiometricAuthenticator
 import my.passman.util.PasswordValidator
-
-private const val PRIVACY_POLICY_URL = "https://github.com/kitfist0/MyPassMan/blob/main/PRIVACY_POLICY.md"
-private const val LICENSE_URL = "https://github.com/kitfist0/MyPassMan/blob/main/LICENSE"
-private const val SOURCE_CODE_URL = "https://github.com/kitfist0/MyPassMan"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +50,7 @@ fun SettingsScreen(
     onManageTags: () -> Unit,
     onSetupNewPin: () -> Unit,
     onOpenSyncSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -244,71 +230,6 @@ fun SettingsScreen(
         }
     }
 
-    if (state.showAboutDialog) {
-        val packageInfo =
-            remember {
-                runCatching {
-                    activity.packageManager.getPackageInfo(activity.packageName, 0)
-                }.getOrNull()
-            }
-        val versionName = packageInfo?.versionName ?: "Unknown"
-        val uriHandler = LocalUriHandler.current
-
-        BasicAlertDialog(
-            onDismissRequest = { viewModel.dismissAboutDialog() },
-            modifier = Modifier.dialogWidth(compact = true),
-            properties = DialogWidthProperties,
-        ) {
-            SettingsDialogSurface {
-                Column(modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(R.mipmap.ic_midnight),
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.app_name) + " v" + versionName,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "MidnightDev, 2026",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    AboutDialogAction(
-                        icon = Icons.Outlined.Policy,
-                        label = stringResource(R.string.settings_privacy_policy),
-                        onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) },
-                    )
-                    AboutDialogAction(
-                        icon = Icons.Outlined.Copyright,
-                        label = stringResource(R.string.about_copyright),
-                        onClick = { uriHandler.openUri(LICENSE_URL) },
-                    )
-                    AboutDialogAction(
-                        icon = Icons.Outlined.Code,
-                        label = stringResource(R.string.about_source_code),
-                        onClick = { uriHandler.openUri(SOURCE_CODE_URL) },
-                    )
-                    TextButton(
-                        onClick = { viewModel.dismissAboutDialog() },
-                        modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp),
-                    ) {
-                        Text(stringResource(R.string.close))
-                    }
-                }
-            }
-        }
-    }
-
     if (state.showDisablePinDialog) {
         SettingsDialog(
             title = stringResource(R.string.disable_pin_title),
@@ -473,7 +394,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         BackupSettingsCard(viewModel = viewModel)
                         Spacer(modifier = Modifier.height(16.dp))
-                        AboutSettingsCard(viewModel = viewModel)
+                        AboutSettingsCard(onOpenAbout = onOpenAbout)
                     }
                 }
             } else {
@@ -484,7 +405,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 BackupSettingsCard(viewModel = viewModel)
                 Spacer(modifier = Modifier.height(16.dp))
-                AboutSettingsCard(viewModel = viewModel)
+                AboutSettingsCard(onOpenAbout = onOpenAbout)
             }
         }
     }
@@ -659,36 +580,12 @@ private fun BackupSettingsCard(viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun AboutSettingsCard(viewModel: SettingsViewModel) {
+private fun AboutSettingsCard(onOpenAbout: () -> Unit) {
     GroupCard {
         SettingsItem(
             title = stringResource(R.string.settings_about),
             icon = Icons.Outlined.Info,
-            onClick = { viewModel.showAboutDialog() },
+            onClick = onOpenAbout,
         )
-    }
-}
-
-@Composable
-private fun AboutDialogAction(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
     }
 }

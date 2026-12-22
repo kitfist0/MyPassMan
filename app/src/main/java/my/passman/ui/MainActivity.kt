@@ -45,6 +45,7 @@ import my.passman.ui.components.IncognitoKeyboard
 import my.passman.ui.screens.pin.PinMode
 import my.passman.ui.screens.pin.PinScreen
 import my.passman.ui.screens.pin.PinViewModel
+import my.passman.ui.screens.settings.AboutScreen
 import my.passman.ui.screens.settings.SettingsScreen
 import my.passman.ui.screens.settings.SettingsViewModel
 import my.passman.ui.screens.settings.SyncSettingsScreen
@@ -213,6 +214,7 @@ class MainActivity : FragmentActivity() {
                                                     onManageTags = { viewModel.navigateTo(Screen.Tags) },
                                                     onSetupNewPin = { viewModel.navigateTo(Screen.Pin(PinMode.SET)) },
                                                     onOpenSyncSettings = { viewModel.navigateTo(Screen.SyncSettings) },
+                                                    onOpenAbout = { viewModel.navigateTo(Screen.About) },
                                                 ) {
                                                     viewModel.navigateTo(Screen.List)
                                                 }
@@ -224,6 +226,10 @@ class MainActivity : FragmentActivity() {
                                                     viewModel = syncSettingsViewModel,
                                                     onBack = { viewModel.navigateTo(Screen.Settings) },
                                                 )
+                                            }
+
+                                            is Screen.About -> {
+                                                AboutScreen(onBack = { viewModel.navigateTo(Screen.Settings) })
                                             }
 
                                             is Screen.Tags -> {

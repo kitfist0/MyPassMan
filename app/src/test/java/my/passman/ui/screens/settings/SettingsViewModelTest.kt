@@ -207,7 +207,6 @@ class SettingsViewModelTest {
                     Triple(vm::showSortDialog, vm::dismissSortDialog, SettingsScreenState::showSortDialog),
                     Triple(vm::showThemeDialog, vm::dismissThemeDialog, SettingsScreenState::showThemeDialog),
                     Triple(vm::showAutoLockDialog, vm::dismissAutoLockDialog, SettingsScreenState::showAutoLockDialog),
-                    Triple(vm::showAboutDialog, vm::dismissAboutDialog, SettingsScreenState::showAboutDialog),
                     Triple(vm::showDisablePinDialog, vm::dismissDisablePinDialog, SettingsScreenState::showDisablePinDialog),
                 )
 

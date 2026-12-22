@@ -17,7 +17,6 @@ data class SettingsScreenState(
     val showSortDialog: Boolean = false,
     val showThemeDialog: Boolean = false,
     val showAutoLockDialog: Boolean = false,
-    val showAboutDialog: Boolean = false,
     val showBackupPasswordDialog: Boolean = false,
     val showDisablePinDialog: Boolean = false,
     val backupMode: BackupMode? = null,
