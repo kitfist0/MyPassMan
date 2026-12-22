@@ -41,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import my.passman.R
-import my.passman.data.FLAG_ON
 import my.passman.data.FieldKind
 import my.passman.data.FieldSpec
 import my.passman.data.Record
@@ -133,7 +132,6 @@ internal fun RecordDetails(
                 ssid = state.field(RecordField.SSID),
                 password = state.field(RecordField.PASSWORD),
                 security = WifiSecurity.of(state.field(RecordField.SECURITY)),
-                hidden = state.field(RecordField.HIDDEN) == FLAG_ON,
             )
         }
 
@@ -158,7 +156,6 @@ private fun WifiQrShare(
     ssid: String,
     password: String,
     security: WifiSecurity,
-    hidden: Boolean,
 ) {
     var showCode by rememberSaveable { mutableStateOf(false) }
     FilledTonalButton(onClick = { showCode = true }) {
@@ -173,7 +170,7 @@ private fun WifiQrShare(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     QrCode(
-                        content = WifiQr.payload(ssid, password, security, hidden),
+                        content = WifiQr.payload(ssid, password, security),
                         contentDescription = stringResource(R.string.wifi_qr_description, ssid),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -229,21 +226,12 @@ private fun FieldRow(
     val uriHandler = LocalUriHandler.current
     val kind = spec.kind
     val label = stringResource(RecordTypeUi.fieldLabel(type, spec.key))
-    // A choice or a switch says how something is set up: nothing worth copying.
-    when (kind) {
-        FieldKind.WIFI_SECURITY -> {
-            LabeledText(label = label, modifier = modifier) {
-                Text(stringResource(RecordTypeUi.securityLabel(WifiSecurity.of(value))), style = MaterialTheme.typography.bodyLarge)
-            }
-            return
+    // A network's security says how it is set up: nothing worth copying.
+    if (kind == FieldKind.WIFI_SECURITY) {
+        LabeledText(label = label, modifier = modifier) {
+            Text(stringResource(RecordTypeUi.securityLabel(WifiSecurity.of(value))), style = MaterialTheme.typography.bodyLarge)
         }
-        FieldKind.FLAG -> {
-            LabeledText(label = label, modifier = modifier) {
-                Text(stringResource(R.string.yes), style = MaterialTheme.typography.bodyLarge)
-            }
-            return
-        }
-        else -> Unit
+        return
     }
     val copiedToast = fieldCopiedToast(spec.key, label)
     val hidden = kind.concealed && !revealed

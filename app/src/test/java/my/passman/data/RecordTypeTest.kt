@@ -59,13 +59,6 @@ class RecordTypeTest {
     }
 
     @Test
-    fun normalize_keepsAFlagOnlyWhenOn() {
-        assertEquals(FLAG_ON, FieldKind.FLAG.normalize(FLAG_ON))
-        assertEquals("", FieldKind.FLAG.normalize("false"))
-        assertEquals("", FieldKind.FLAG.normalize(""))
-    }
-
-    @Test
     fun isComplete_wantsBothMonthAndYearOfAnExpiry() {
         assertTrue(FieldKind.EXPIRY.isComplete(""))
         assertTrue(FieldKind.EXPIRY.isComplete("12/27"))

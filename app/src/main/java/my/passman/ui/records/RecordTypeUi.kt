@@ -91,7 +91,6 @@ object RecordTypeUi {
             RecordField.SWIFT -> R.string.label_swift
             RecordField.SSID -> R.string.label_ssid
             RecordField.SECURITY -> R.string.label_wifi_security
-            RecordField.HIDDEN -> R.string.label_wifi_hidden
             else -> error("No label for field $key")
         }
 

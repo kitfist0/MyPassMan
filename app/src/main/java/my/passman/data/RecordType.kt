@@ -70,7 +70,6 @@ enum class RecordType(
                 FieldSpec(RecordField.SSID, FieldKind.TEXT, required = true, searchable = true),
                 FieldSpec(RecordField.PASSWORD, FieldKind.PASSWORD),
                 FieldSpec(RecordField.SECURITY, FieldKind.WIFI_SECURITY),
-                FieldSpec(RecordField.HIDDEN, FieldKind.FLAG),
             ),
         copyField = RecordField.PASSWORD,
     ),
@@ -118,13 +117,7 @@ enum class FieldKind(
 
     /** A [WifiSecurity], picked from a list, kept by its [WifiSecurity.value]. */
     WIFI_SECURITY,
-
-    /** On or off, switched rather than typed: kept as [FLAG_ON], or left out when off. */
-    FLAG,
 }
-
-/** What a [FieldKind.FLAG] that is on holds. */
-const val FLAG_ON = "true"
 
 /**
  * How a Wi-Fi network checks its password. [WPA] covers WPA2 as well and is what almost every
@@ -167,7 +160,6 @@ object RecordField {
     const val SWIFT = "swift"
     const val SSID = "ssid"
     const val SECURITY = "security"
-    const val HIDDEN = "hidden"
 }
 
 /**
@@ -182,7 +174,6 @@ fun FieldKind.normalize(input: String): String =
         FieldKind.DATE -> input.takeIf { IsoDate.toUtcMillis(it) != null }.orEmpty()
         FieldKind.IBAN -> input.filter(Char::isLetterOrDigit).uppercase().take(IBAN_CHARS)
         FieldKind.WIFI_SECURITY -> WifiSecurity.of(input).value
-        FieldKind.FLAG -> if (input == FLAG_ON) input else ""
         else -> if (multiline) input else input.replace("\n", "")
     }
 
