@@ -27,6 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,6 +42,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.SyncProvider
+import my.passman.ui.components.GroupCard
 import my.passman.ui.components.HintBanner
 import my.passman.ui.components.readableContentWidth
 import my.passman.ui.screens.pin.PinMode
@@ -366,16 +368,17 @@ private fun SyncOffContent(
     enabled: Boolean,
     onSelect: (SyncProvider) -> Unit,
 ) {
-    Text(
+    // In a hint's usual colors: it says what sync is, with nothing to watch out for.
+    HintBanner(
         text = stringResource(R.string.sync_settings_off_message),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
+        icon = null,
     )
     Spacer(modifier = Modifier.height(16.dp))
-    SettingsCard {
-        listOf(SyncProvider.GOOGLE_DRIVE, SyncProvider.YANDEX_DISK).forEach { provider ->
+    GroupCard(modifier = Modifier.padding(horizontal = 16.dp)) {
+        listOf(SyncProvider.GOOGLE_DRIVE, SyncProvider.YANDEX_DISK).forEachIndexed { index, provider ->
             val selected = provider == selectedProvider
+            if (index > 0) HorizontalDivider()
             ListItem(
                 headlineContent = { Text(syncProviderLabel(provider)) },
                 leadingContent = {
@@ -394,6 +397,8 @@ private fun SyncOffContent(
                         )
                     }
                 },
+                // The card's tone shows through, as in Settings.
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier =
                     Modifier.selectable(
                         selected = selected,
