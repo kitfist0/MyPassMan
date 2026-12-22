@@ -1,4 +1,4 @@
-package my.passman.util
+package my.passman.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,13 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import my.passman.data.Record
-import my.passman.data.RecordDao
-import my.passman.data.Tag
-import my.passman.data.TagDao
-import my.passman.data.VaultChangeTracker
-import java.io.InputStream
-import java.io.OutputStream
+import my.passman.util.CryptoUtils
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -68,21 +62,8 @@ class BackupManager @Inject constructor(
             Json.decodeFromString(BackupPayload.serializer(), json)
         }
 
-    suspend fun exportDatabase(
-        outputStream: OutputStream,
-        password: CharArray,
-    ) {
-        val encryptedData = encryptPayload(exportPayload(), password)
-        outputStream.use { it.write(encryptedData) }
-    }
-
-    suspend fun importDatabase(
-        inputStream: InputStream,
-        password: CharArray,
-    ) {
-        val encryptedData = inputStream.use { it.readBytes() }
-        importDatabase(encryptedData, password)
-    }
+    /** The whole vault as a backup file holds it: encrypted with [password]. */
+    suspend fun exportDatabase(password: CharArray): ByteArray = encryptPayload(exportPayload(), password)
 
     suspend fun importDatabase(
         encryptedData: ByteArray,

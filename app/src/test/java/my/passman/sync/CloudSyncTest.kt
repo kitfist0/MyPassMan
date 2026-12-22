@@ -8,14 +8,14 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import my.passman.data.BackupManager
+import my.passman.data.NewerBackupFormatException
 import my.passman.data.Record
 import my.passman.data.SettingsRepository
 import my.passman.data.SyncProblem
 import my.passman.data.SyncProvider
 import my.passman.data.Tag
 import my.passman.data.VaultChangeTracker
-import my.passman.util.BackupManager
-import my.passman.util.NewerBackupFormatException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach

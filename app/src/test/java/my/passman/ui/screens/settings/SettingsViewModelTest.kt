@@ -1,5 +1,6 @@
 package my.passman.ui.screens.settings
 
+import android.net.Uri
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -19,6 +20,9 @@ import kotlinx.coroutines.test.setMain
 import my.passman.R
 import my.passman.data.AppTheme
 import my.passman.data.AutoLockTimeout
+import my.passman.data.BackupManager
+import my.passman.data.NewerBackupFormatException
+import my.passman.data.PickedFiles
 import my.passman.data.RecordRepository
 import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
@@ -28,9 +32,7 @@ import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.screens.settings.SettingsViewModel.SettingsEvent
 import my.passman.ui.textOf
-import my.passman.util.BackupManager
 import my.passman.util.BiometricAvailability
-import my.passman.util.NewerBackupFormatException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -39,10 +41,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
 import javax.crypto.AEADBadTagException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,6 +84,8 @@ class SettingsViewModelTest {
         }
     private val recordRepository = mockk<RecordRepository> { every { hasRecords() } returns hasRecords.map { Result.success(it) } }
     private val backupManager = mockk<BackupManager>(relaxUnitFun = true)
+    private val pickedFiles = mockk<PickedFiles>(relaxUnitFun = true)
+    private val pickedFile = mockk<Uri>()
     private val biometricAvailability = mockk<BiometricAvailability> { every { isAvailable() } returns true }
     private val eventBus = AppEventBus()
 
@@ -104,6 +105,7 @@ class SettingsViewModelTest {
             SettingsViewModel(
                 settingsRepository,
                 backupManager,
+                pickedFiles,
                 biometricAvailability,
                 eventBus,
                 recordRepository,
@@ -279,8 +281,9 @@ class SettingsViewModelTest {
                 // to it, so `coVerify(..., "pw".toCharArray())` would see '\u0000's. Record a
                 // copy at call time instead.
                 val seen = mutableListOf<String>()
-                coEvery { backupManager.exportDatabase(any(), capture(passed)) } answers {
-                    seen += String(secondArg<CharArray>())
+                coEvery { backupManager.exportDatabase(capture(passed)) } answers {
+                    seen += String(firstArg<CharArray>())
+                    BACKUP
                 }
                 vm.onExportClick()
                 advanceUntilIdle()
@@ -293,37 +296,37 @@ class SettingsViewModelTest {
                 assertNull(vm.state.backupMode)
                 assertEquals(listOf(SettingsEvent.RequestExportFile), vm.events.drain())
 
-                val output = ByteArrayOutputStream()
-                vm.executeExport(output)
+                vm.executeExport(pickedFile)
                 advanceUntilIdle()
 
-                coVerify { backupManager.exportDatabase(output, any()) }
+                coVerify { pickedFiles.write(pickedFile, BACKUP) }
                 assertEquals(listOf("pw"), seen)
                 assertTrue(passed.single().all { it == '\u0000' })
                 assertEquals(toast(R.string.export_success), toasts())
             }
 
         @Test
-        fun export_failure_showsErrorAndForgetsPassword() =
+        fun export_unwritableFile_showsErrorAndForgetsPassword() =
             runTest {
                 // The ViewModel zeroes the password array after use, and mockk keeps a reference
                 // to it, so `coVerify(..., "pw".toCharArray())` would see '\u0000's. Record a
                 // copy at call time instead.
                 val seen = mutableListOf<String>()
-                coEvery { backupManager.exportDatabase(any(), any()) } answers {
-                    seen += String(secondArg<CharArray>())
-                    throw IOException("disk full")
+                coEvery { backupManager.exportDatabase(any()) } answers {
+                    seen += String(firstArg<CharArray>())
+                    BACKUP
                 }
+                coEvery { pickedFiles.write(pickedFile, any()) } throws IOException("disk full")
                 val vm = viewModel()
                 vm.onExportClick()
                 vm.onBackupPasswordEntered("pw")
                 advanceUntilIdle()
 
-                vm.executeExport(ByteArrayOutputStream())
+                vm.executeExport(pickedFile)
                 advanceUntilIdle()
                 assertEquals(toast(R.string.export_error, "disk full"), toasts())
 
-                vm.executeExport(ByteArrayOutputStream())
+                vm.executeExport(pickedFile)
                 advanceUntilIdle()
                 assertEquals(listOf("pw", ""), seen)
             }
@@ -365,7 +368,8 @@ class SettingsViewModelTest {
             }
 
         private fun TestScope.importWithPassword(vm: SettingsViewModel) {
-            vm.onImportFileSelected(ByteArrayInputStream(byteArrayOf(1, 2, 3)))
+            coEvery { pickedFiles.read(pickedFile) } returns byteArrayOf(1, 2, 3)
+            vm.onImportFileSelected(pickedFile)
             advanceUntilIdle()
             assertTrue(vm.state.showBackupPasswordDialog)
             assertEquals(BackupMode.IMPORT, vm.state.backupMode)
@@ -431,17 +435,18 @@ class SettingsViewModelTest {
         @Test
         fun import_unreadableFile_showsErrorWithoutPasswordDialog() =
             runTest {
-                val broken =
-                    object : InputStream() {
-                        override fun read(): Int = throw IOException("permission denied")
-                    }
+                coEvery { pickedFiles.read(pickedFile) } throws IOException("permission denied")
                 val vm = viewModel()
 
-                vm.onImportFileSelected(broken)
+                vm.onImportFileSelected(pickedFile)
                 advanceUntilIdle()
 
                 assertFalse(vm.state.showBackupPasswordDialog)
                 assertEquals(toast(R.string.read_file_error, "permission denied"), toasts())
             }
+    }
+
+    private companion object {
+        val BACKUP = byteArrayOf(7, 8, 9)
     }
 }

@@ -63,24 +63,12 @@ fun SettingsScreen(
     val createDocumentLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.CreateDocument("application/octet-stream"),
-        ) { uri ->
-            uri?.let {
-                activity.contentResolver.openOutputStream(it)?.let { os ->
-                    viewModel.executeExport(os)
-                }
-            }
-        }
+        ) { uri -> uri?.let(viewModel::executeExport) }
 
     val openDocumentLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            uri?.let {
-                activity.contentResolver.openInputStream(it)?.let { isStream ->
-                    viewModel.onImportFileSelected(isStream)
-                }
-            }
-        }
+        ) { uri -> uri?.let(viewModel::onImportFileSelected) }
 
     LaunchedEffect(viewModel) {
         for (event in viewModel.events) {

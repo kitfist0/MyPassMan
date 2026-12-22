@@ -1,16 +1,11 @@
-package my.passman.util
+package my.passman.data
 
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import my.passman.data.Record
-import my.passman.data.RecordDao
-import my.passman.data.Tag
-import my.passman.data.TagColor
-import my.passman.data.TagDao
-import my.passman.data.VaultChangeTracker
+import my.passman.util.CryptoUtils
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach

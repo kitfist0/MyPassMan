@@ -1,13 +1,9 @@
-package my.passman.util
+package my.passman.data
 
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
-import my.passman.data.AppDatabase
-import my.passman.data.Record
-import my.passman.data.Tag
-import my.passman.data.VaultChangeTracker
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before

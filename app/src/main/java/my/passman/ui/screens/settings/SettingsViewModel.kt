@@ -1,5 +1,6 @@
 package my.passman.ui.screens.settings
 
+import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,6 +12,9 @@ import kotlinx.coroutines.launch
 import my.passman.R
 import my.passman.data.AppTheme
 import my.passman.data.AutoLockTimeout
+import my.passman.data.BackupManager
+import my.passman.data.NewerBackupFormatException
+import my.passman.data.PickedFiles
 import my.passman.data.RecordRepository
 import my.passman.data.SettingsRepository
 import my.passman.data.SortOrder
@@ -19,12 +23,8 @@ import my.passman.data.SyncProvider
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.textOf
-import my.passman.util.BackupManager
 import my.passman.util.BiometricAvailability
-import my.passman.util.NewerBackupFormatException
 import my.passman.util.runSuspendCatching
-import java.io.InputStream
-import java.io.OutputStream
 import javax.crypto.BadPaddingException
 import javax.inject.Inject
 
@@ -32,6 +32,7 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val backupManager: BackupManager,
+    private val pickedFiles: PickedFiles,
     private val biometricAvailability: BiometricAvailability,
     private val eventBus: AppEventBus,
     recordRepository: RecordRepository,
@@ -200,9 +201,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun onImportFileSelected(inputStream: InputStream) {
+    fun onImportFileSelected(uri: Uri) {
         viewModelScope.launch {
-            runCatching { inputStream.use { it.readBytes() } }.fold(
+            runSuspendCatching { pickedFiles.read(uri) }.fold(
                 onSuccess = { data ->
                     pendingImportData = data
                     _dialogState.update {
@@ -234,15 +235,20 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun executeExport(outputStream: OutputStream) {
+    fun executeExport(uri: Uri) {
         viewModelScope.launch {
-            // `finally`, not code after the call: the password must be wiped even if the
-            // coroutine is cancelled mid-backup (runSuspendCatching rethrows cancellation).
             val result =
-                try {
-                    runSuspendCatching { backupManager.exportDatabase(outputStream, pendingPassword) }
-                } finally {
-                    clearPendingPassword()
+                runSuspendCatching {
+                    // `finally`, not code after the call: the password must be wiped even if the
+                    // coroutine is cancelled mid-backup (runSuspendCatching rethrows cancellation).
+                    // It is done with once the backup is encrypted, before the file is written.
+                    val data =
+                        try {
+                            backupManager.exportDatabase(pendingPassword)
+                        } finally {
+                            clearPendingPassword()
+                        }
+                    pickedFiles.write(uri, data)
                 }
             result.fold(
                 onSuccess = { eventBus.send(AppEvent.ShowToast(textOf(R.string.export_success))) },

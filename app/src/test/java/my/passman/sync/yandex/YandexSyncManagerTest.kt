@@ -7,13 +7,13 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import my.passman.data.BackupManager
 import my.passman.data.SettingsRepository
 import my.passman.data.SyncProvider
 import my.passman.data.VaultChangeTracker
 import my.passman.sync.CloudSync
 import my.passman.sync.SyncLock
 import my.passman.sync.SyncResult
-import my.passman.util.BackupManager
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test

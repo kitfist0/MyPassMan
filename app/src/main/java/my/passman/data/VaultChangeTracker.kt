@@ -7,7 +7,7 @@ import kotlin.time.Clock
 
 /**
  * Wraps every write to the vault so that [VaultState.changedAt] moves in the same transaction.
- * Repositories and [my.passman.util.BackupManager] must route their writes through here, or the
+ * Repositories and [BackupManager] must route their writes through here, or the
  * change will not be picked up by sync.
  */
 @Singleton
