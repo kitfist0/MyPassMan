@@ -48,7 +48,6 @@ import my.passman.ui.components.readableContentWidth
 import my.passman.ui.screens.pin.PinMode
 import my.passman.ui.screens.pin.PinScreen
 import my.passman.ui.screens.pin.PinViewModel
-import my.passman.util.PasswordValidator
 import java.util.UUID
 
 /** The cloud sync page: the provider and account, syncing, the passphrase and the cloud backup. */
@@ -97,10 +96,8 @@ fun SyncSettingsScreen(
         val mode = state.syncPassphraseMode
         var passphrase by remember(mode) { mutableStateOf("") }
         var passphraseVisible by remember { mutableStateOf(false) }
-        // An existing backup's passphrase predates nothing we can check, so only a new one is validated.
-        val isNewPassphrase = mode != SyncPassphraseMode.EXISTING
-        val missingRequirements = remember(passphrase) { PasswordValidator.validate(passphrase) }
-        val canConfirm = if (isNewPassphrase) missingRequirements.isEmpty() else passphrase.isNotEmpty()
+        val check = remember(passphrase, mode) { viewModel.checkSyncPassphrase(passphrase) }
+        val missingRequirements = check.missingRequirements
 
         SettingsDialog(
             title =
@@ -118,7 +115,7 @@ fun SyncSettingsScreen(
                     Text(stringResource(R.string.cancel))
                 }
                 TextButton(
-                    enabled = canConfirm,
+                    enabled = check.isAcceptable,
                     onClick = { viewModel.enableSync(passphrase) },
                     colors =
                         if (mode == SyncPassphraseMode.REPLACE || mode == SyncPassphraseMode.CHANGE) {
@@ -151,7 +148,7 @@ fun SyncSettingsScreen(
                         },
                     ),
                 )
-                if (isNewPassphrase) {
+                if (missingRequirements != null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     PasswordRequirementsList(missingRequirements)
                 }
@@ -184,7 +181,7 @@ fun SyncSettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     isError =
                         state.isSyncPassphraseWrong ||
-                            (isNewPassphrase && passphrase.isNotEmpty() && missingRequirements.isNotEmpty()),
+                            (passphrase.isNotEmpty() && !missingRequirements.isNullOrEmpty()),
                 )
                 if (mode == SyncPassphraseMode.EXISTING) {
                     TextButton(

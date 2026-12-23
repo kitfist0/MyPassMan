@@ -307,7 +307,7 @@ class SettingsViewModelTest {
 
                 val passed = mutableListOf<CharArray>()
                 // The ViewModel zeroes the password array after use, and mockk keeps a reference
-                // to it, so `coVerify(..., "pw".toCharArray())` would see '\u0000's. Record a
+                // to it, so `coVerify(..., "backup-2026".toCharArray())` would see '\u0000's. Record a
                 // copy at call time instead.
                 val seen = mutableListOf<String>()
                 coEvery { backupManager.exportDatabase(capture(passed)) } answers {
@@ -319,7 +319,7 @@ class SettingsViewModelTest {
                 assertTrue(vm.state.showBackupPasswordDialog)
                 assertEquals(BackupMode.EXPORT, vm.state.backupMode)
 
-                vm.onBackupPasswordEntered("pw")
+                vm.onBackupPasswordEntered("backup-2026")
                 advanceUntilIdle()
                 assertFalse(vm.state.showBackupPasswordDialog)
                 assertNull(vm.state.backupMode)
@@ -329,7 +329,7 @@ class SettingsViewModelTest {
                 advanceUntilIdle()
 
                 coVerify { pickedFiles.write(pickedFile, BACKUP) }
-                assertEquals(listOf("pw"), seen)
+                assertEquals(listOf("backup-2026"), seen)
                 assertTrue(passed.single().all { it == '\u0000' })
                 assertEquals(toast(R.string.export_success), toasts())
             }
@@ -338,7 +338,7 @@ class SettingsViewModelTest {
         fun export_unwritableFile_showsErrorAndForgetsPassword() =
             runTest {
                 // The ViewModel zeroes the password array after use, and mockk keeps a reference
-                // to it, so `coVerify(..., "pw".toCharArray())` would see '\u0000's. Record a
+                // to it, so `coVerify(..., "backup-2026".toCharArray())` would see '\u0000's. Record a
                 // copy at call time instead.
                 val seen = mutableListOf<String>()
                 coEvery { backupManager.exportDatabase(any()) } answers {
@@ -348,7 +348,7 @@ class SettingsViewModelTest {
                 coEvery { pickedFiles.write(pickedFile, any()) } throws IOException("disk full")
                 val vm = viewModel()
                 vm.onExportClick()
-                vm.onBackupPasswordEntered("pw")
+                vm.onBackupPasswordEntered("backup-2026")
                 advanceUntilIdle()
 
                 vm.executeExport(pickedFile)
@@ -357,7 +357,36 @@ class SettingsViewModelTest {
 
                 vm.executeExport(pickedFile)
                 advanceUntilIdle()
-                assertEquals(listOf("pw", ""), seen)
+                assertEquals(listOf("backup-2026", ""), seen)
+            }
+
+        @Test
+        fun export_weakPassword_isRefused_andTheDialogStays() =
+            runTest {
+                val vm = viewModel()
+                vm.onExportClick()
+                advanceUntilIdle()
+                assertFalse(vm.checkBackupPassword("pw").isAcceptable)
+
+                vm.onBackupPasswordEntered("pw")
+                advanceUntilIdle()
+
+                assertTrue(vm.state.showBackupPasswordDialog)
+                assertEquals(BackupMode.EXPORT, vm.state.backupMode)
+                assertTrue(vm.events.drain().isEmpty())
+            }
+
+        @Test
+        fun import_takesThePasswordTheBackupWasMadeWith_whateverTheRules() =
+            runTest {
+                val vm = viewModel()
+                vm.onImportClick()
+                advanceUntilIdle()
+
+                val check = vm.checkBackupPassword("pw")
+
+                assertTrue(check.isAcceptable)
+                assertNull(check.missingRequirements)
             }
 
         @Test

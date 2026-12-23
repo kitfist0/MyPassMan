@@ -43,7 +43,6 @@ import my.passman.data.SortOrder
 import my.passman.ui.components.GroupCard
 import my.passman.ui.components.HintBanner
 import my.passman.util.BiometricAuthenticator
-import my.passman.util.PasswordValidator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -249,9 +248,8 @@ fun SettingsScreen(
     if (state.showBackupPasswordDialog) {
         var password by remember { mutableStateOf("") }
         var passwordVisible by remember { mutableStateOf(false) }
-        val missingRequirements = remember(password) { PasswordValidator.validate(password) }
-        val isExport = state.backupMode == BackupMode.EXPORT
-        val canConfirm = if (isExport) missingRequirements.isEmpty() else password.isNotBlank()
+        val check = remember(password, state.backupMode) { viewModel.checkBackupPassword(password) }
+        val missingRequirements = check.missingRequirements
 
         SettingsDialog(
             title = stringResource(R.string.backup_password_title),
@@ -261,7 +259,7 @@ fun SettingsScreen(
                     Text(stringResource(R.string.cancel))
                 }
                 TextButton(
-                    enabled = canConfirm,
+                    enabled = check.isAcceptable,
                     onClick = { viewModel.onBackupPasswordEntered(password) },
                 ) {
                     Text(stringResource(R.string.yes))
@@ -270,7 +268,7 @@ fun SettingsScreen(
         ) {
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                 Text(stringResource(R.string.backup_password_message))
-                if (isExport) {
+                if (missingRequirements != null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     PasswordRequirementsList(missingRequirements)
                 }
@@ -298,7 +296,7 @@ fun SettingsScreen(
                     },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    isError = isExport && password.isNotEmpty() && missingRequirements.isNotEmpty(),
+                    isError = password.isNotEmpty() && !missingRequirements.isNullOrEmpty(),
                 )
             }
         }

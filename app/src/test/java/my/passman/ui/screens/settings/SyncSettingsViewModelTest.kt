@@ -176,12 +176,12 @@ class SyncSettingsViewModelTest {
                 advanceUntilIdle()
                 assertTrue(vm.state.showSyncPassphraseDialog)
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 assertFalse(vm.state.showSyncPassphraseDialog)
                 coVerify {
-                    settingsRepository.setSyncPassphrase("phrase")
+                    settingsRepository.setSyncPassphrase("phrase-2026")
                     settingsRepository.setSyncAccount(SyncProvider.GOOGLE_DRIVE, "user@gmail.com")
                     syncScheduler.enablePeriodicSync()
                     googleSyncManager.sync()
@@ -201,7 +201,7 @@ class SyncSettingsViewModelTest {
                 advanceUntilIdle()
                 assertTrue(vm.state.showSyncPassphraseDialog)
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 coVerify { settingsRepository.setSyncAccount(SyncProvider.GOOGLE_DRIVE, null) }
@@ -271,7 +271,7 @@ class SyncSettingsViewModelTest {
                 advanceUntilIdle()
                 assertTrue(vm.state.showSyncPassphraseDialog)
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 coVerify {
@@ -293,7 +293,7 @@ class SyncSettingsViewModelTest {
                 advanceUntilIdle()
                 assertTrue(vm.state.showSyncPassphraseDialog)
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 coVerify { settingsRepository.setSyncAccount(SyncProvider.YANDEX_DISK, null) }
@@ -377,7 +377,7 @@ class SyncSettingsViewModelTest {
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
                 advanceUntilIdle()
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 verify { syncScheduler.disablePeriodicSync() }
@@ -394,7 +394,7 @@ class SyncSettingsViewModelTest {
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
                 advanceUntilIdle()
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 verify { syncScheduler.disablePeriodicSync() }
@@ -467,7 +467,7 @@ class SyncSettingsViewModelTest {
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
                 advanceUntilIdle()
 
-                vm.enableSync("old phrase")
+                vm.enableSync("old phrase 2026")
                 advanceUntilIdle()
 
                 assertEquals(toast(R.string.sync_merged), toasts())
@@ -495,6 +495,23 @@ class SyncSettingsViewModelTest {
             }
 
         @Test
+        fun weakNewPassphrase_isRefused_andTheDialogStays() =
+            runTest {
+                coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
+                val vm = viewModel()
+                vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
+                advanceUntilIdle()
+                assertFalse(vm.checkSyncPassphrase("phrase").isAcceptable)
+
+                vm.enableSync("phrase")
+                advanceUntilIdle()
+
+                assertTrue(vm.state.showSyncPassphraseDialog)
+                coVerify(exactly = 0) { settingsRepository.setSyncPassphrase(any()) }
+                coVerify(exactly = 0) { googleSyncManager.sync() }
+            }
+
+        @Test
         fun wrongPassphraseDuringSetup_thenRightOne_merges() =
             runTest {
                 coEvery { googleSyncManager.authorize() } returns GoogleDriveAuthResult.Authorized("token")
@@ -502,7 +519,7 @@ class SyncSettingsViewModelTest {
                 val vm = viewModel()
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
                 advanceUntilIdle()
-                vm.enableSync("wrong")
+                vm.enableSync("wrong-2026")
                 advanceUntilIdle()
 
                 vm.enableSync("right")
@@ -524,7 +541,7 @@ class SyncSettingsViewModelTest {
                 val vm = viewModel()
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
                 advanceUntilIdle()
-                vm.enableSync("wrong")
+                vm.enableSync("wrong-2026")
                 advanceUntilIdle()
 
                 vm.dismissSyncPassphraseDialog()
@@ -547,11 +564,11 @@ class SyncSettingsViewModelTest {
                 vm.onForgotSyncPassphrase()
                 advanceUntilIdle()
                 assertEquals(SyncPassphraseMode.REPLACE, vm.state.syncPassphraseMode)
-                vm.enableSync("new phrase")
+                vm.enableSync("new phrase 2026")
                 advanceUntilIdle()
 
                 coVerify {
-                    settingsRepository.setSyncPassphrase("new phrase")
+                    settingsRepository.setSyncPassphrase("new phrase 2026")
                     settingsRepository.setSyncAccount(SyncProvider.YANDEX_DISK, "user@yandex.ru")
                     yandexSyncManager.resetRemoteBackup()
                 }
@@ -570,7 +587,7 @@ class SyncSettingsViewModelTest {
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
                 advanceUntilIdle()
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 verify { syncScheduler.disablePeriodicSync() }
@@ -593,7 +610,7 @@ class SyncSettingsViewModelTest {
                 vm.onSyncProviderSelected(SyncProvider.YANDEX_DISK)
                 advanceUntilIdle()
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 coVerify(exactly = 1) { googleSyncManager.signOut() }
@@ -610,7 +627,7 @@ class SyncSettingsViewModelTest {
                 vm.onSyncProviderSelected(SyncProvider.GOOGLE_DRIVE)
                 advanceUntilIdle()
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 coVerify(exactly = 0) { googleSyncManager.signOut() }
@@ -626,7 +643,7 @@ class SyncSettingsViewModelTest {
                 advanceUntilIdle()
 
                 vm.onForgotSyncPassphrase()
-                vm.enableSync("new phrase")
+                vm.enableSync("new phrase 2026")
                 advanceUntilIdle()
 
                 coVerify { settingsRepository.clearSyncState() }
@@ -833,7 +850,7 @@ class SyncSettingsViewModelTest {
                 it.onSyncProviderSelected(provider)
                 advanceUntilIdle()
                 it.onForgotSyncPassphrase()
-                it.enableSync("new phrase")
+                it.enableSync("new phrase 2026")
                 advanceUntilIdle()
             }
         }
@@ -987,11 +1004,11 @@ class SyncSettingsViewModelTest {
                 assertTrue(vm.state.showSyncPassphraseDialog)
                 assertEquals(SyncPassphraseMode.EXISTING, vm.state.syncPassphraseMode)
 
-                vm.enableSync("new device phrase")
+                vm.enableSync("new device phrase 2026")
                 advanceUntilIdle()
 
                 coVerify {
-                    settingsRepository.setSyncPassphrase("new device phrase")
+                    settingsRepository.setSyncPassphrase("new device phrase 2026")
                     settingsRepository.setSyncAccount(SyncProvider.GOOGLE_DRIVE, "user@gmail.com")
                 }
                 coVerify(exactly = 0) { googleSyncManager.signOut() }
@@ -1055,7 +1072,7 @@ class SyncSettingsViewModelTest {
                 vm.onSyncProblemClick()
                 advanceUntilIdle()
 
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 coVerify(exactly = 0) { settingsRepository.clearSyncState() }
@@ -1155,7 +1172,7 @@ class SyncSettingsViewModelTest {
 
     @Nested
     inner class ChangePassphrase {
-        private val oldPassphrase = "old phrase".toCharArray()
+        private val oldPassphrase = "old phrase 2026".toCharArray()
 
         @BeforeEach
         fun linkGoogle() {
@@ -1182,14 +1199,14 @@ class SyncSettingsViewModelTest {
         @Test
         fun success_remakesBackupUnderNewPassphrase_keepingTheLink() =
             runTest {
-                val vm = changeTo("new phrase", SyncResult.Uploaded)
+                val vm = changeTo("new phrase 2026", SyncResult.Uploaded)
 
                 assertFalse(vm.state.showSyncPassphraseDialog)
-                coVerify { settingsRepository.setSyncPassphrase("new phrase") }
+                coVerify { settingsRepository.setSyncPassphrase("new phrase 2026") }
                 coVerify { googleSyncManager.resetRemoteBackup() }
                 coVerify(exactly = 0) { settingsRepository.setSyncAccount(any(), any()) }
                 coVerify(exactly = 0) { settingsRepository.clearSyncState() }
-                coVerify(exactly = 0) { settingsRepository.setSyncPassphrase("old phrase") }
+                coVerify(exactly = 0) { settingsRepository.setSyncPassphrase("old phrase 2026") }
                 assertEquals(toast(R.string.sync_passphrase_changed), toasts())
                 assertTrue(oldPassphrase.all { it == '\u0000' })
             }
@@ -1197,9 +1214,9 @@ class SyncSettingsViewModelTest {
         @Test
         fun failure_putsTheOldPassphraseBack() =
             runTest {
-                changeTo("new phrase", SyncResult.Failed("offline"))
+                changeTo("new phrase 2026", SyncResult.Failed("offline"))
 
-                coVerify { settingsRepository.setSyncPassphrase("old phrase") }
+                coVerify { settingsRepository.setSyncPassphrase("old phrase 2026") }
                 coVerify(exactly = 0) { settingsRepository.clearSyncState() }
                 assertEquals(toast(R.string.sync_passphrase_change_error, "offline"), toasts())
             }
@@ -1211,7 +1228,7 @@ class SyncSettingsViewModelTest {
                     listOf(SyncResult.ConsentRequired(consentIntent), SyncResult.Uploaded)
                 val vm = viewModel()
                 vm.showChangePassphraseDialog()
-                vm.enableSync("new phrase")
+                vm.enableSync("new phrase 2026")
                 advanceUntilIdle()
                 assertEquals(listOf(SyncSettingsEvent.RequestDriveConsent(consentIntent)), vm.events.drain())
 
@@ -1229,13 +1246,13 @@ class SyncSettingsViewModelTest {
                 coEvery { googleSyncManager.resetRemoteBackup() } returns SyncResult.ConsentRequired(consentIntent)
                 val vm = viewModel()
                 vm.showChangePassphraseDialog()
-                vm.enableSync("new phrase")
+                vm.enableSync("new phrase 2026")
                 advanceUntilIdle()
 
                 vm.onDriveConsentResult(granted = false)
                 advanceUntilIdle()
 
-                coVerify { settingsRepository.setSyncPassphrase("old phrase") }
+                coVerify { settingsRepository.setSyncPassphrase("old phrase 2026") }
                 coVerify(exactly = 0) { settingsRepository.clearSyncState() }
             }
 
@@ -1400,7 +1417,7 @@ class SyncSettingsViewModelTest {
 
                 vm.connectSelectedProvider()
                 advanceUntilIdle()
-                vm.enableSync("phrase")
+                vm.enableSync("phrase-2026")
                 advanceUntilIdle()
 
                 assertFalse(vm.state.isConnecting)

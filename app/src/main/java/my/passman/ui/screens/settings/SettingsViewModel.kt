@@ -231,7 +231,19 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * An export is encrypted with a new password, which must meet every rule; an import is opened
+     * with the one it was made with, whatever the rules were then.
+     */
+    fun checkBackupPassword(password: String): PasswordCheck =
+        if (_dialogState.value.backupMode == BackupMode.EXPORT) {
+            PasswordCheck.ofNew(password)
+        } else {
+            PasswordCheck.ofExisting(password)
+        }
+
     fun onBackupPasswordEntered(password: String) {
+        if (!checkBackupPassword(password).isAcceptable) return
         clearPendingPassword()
         pendingPassword = password.toCharArray()
         val mode = _dialogState.value.backupMode

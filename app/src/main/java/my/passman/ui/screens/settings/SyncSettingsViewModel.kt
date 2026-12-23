@@ -360,8 +360,17 @@ class SyncSettingsViewModel @Inject constructor(
         pendingSyncAccountEmail = null
     }
 
+    /** An existing backup's passphrase predates nothing we can check, so only a new one must meet the rules. */
+    fun checkSyncPassphrase(passphrase: String): PasswordCheck =
+        if (_dialogState.value.syncPassphraseMode == SyncPassphraseMode.EXISTING) {
+            PasswordCheck.ofExisting(passphrase)
+        } else {
+            PasswordCheck.ofNew(passphrase)
+        }
+
     /** Called once the passphrase dialog is confirmed. */
     fun enableSync(passphrase: String) {
+        if (!checkSyncPassphrase(passphrase).isAcceptable) return
         val mode = _dialogState.value.syncPassphraseMode
         _dialogState.update { it.copy(showSyncPassphraseDialog = false, isSyncPassphraseWrong = false) }
         if (mode == SyncPassphraseMode.CHANGE) {
