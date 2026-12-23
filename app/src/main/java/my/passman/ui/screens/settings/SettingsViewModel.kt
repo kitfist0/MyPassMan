@@ -23,6 +23,7 @@ import my.passman.data.SyncProvider
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.textOf
+import my.passman.util.AutofillStatusChecker
 import my.passman.util.BiometricAvailability
 import my.passman.util.runSuspendCatching
 import javax.crypto.BadPaddingException
@@ -34,10 +35,14 @@ class SettingsViewModel @Inject constructor(
     private val backupManager: BackupManager,
     private val pickedFiles: PickedFiles,
     private val biometricAvailability: BiometricAvailability,
+    private val autofillStatusChecker: AutofillStatusChecker,
     private val eventBus: AppEventBus,
     recordRepository: RecordRepository,
 ) : ViewModel() {
     private val _dialogState = MutableStateFlow(DialogState())
+
+    // The system's to change, in its own settings: asked again whenever the screen comes back.
+    private val autofillEnabled = MutableStateFlow(autofillStatusChecker.isEnabled())
 
     // Only launcher-triggering events (file pickers) go through this private
     // channel — it's collected exclusively by SettingsScreen, keeping every call into this
@@ -124,11 +129,12 @@ class SettingsViewModel @Inject constructor(
                 lastSyncedAt = sync.lastSyncedAt,
                 syncProblem = sync.problem,
             )
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            SettingsScreenState(),
-        )
+        }.combine(autofillEnabled) { state, isAutofillEnabled -> state.copy(isAutofillEnabled = isAutofillEnabled) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                SettingsScreenState(),
+            )
 
     private data class DialogState(
         val showSortDialog: Boolean = false,
@@ -193,6 +199,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setFingerprintEnabled(enabled)
         }
+    }
+
+    /** Called as the screen comes back, perhaps from the system's autofill settings. */
+    fun refreshAutofillStatus() {
+        autofillEnabled.value = autofillStatusChecker.isEnabled()
     }
 
     fun dismissPinHint() {

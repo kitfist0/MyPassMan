@@ -32,6 +32,7 @@ import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.screens.settings.SettingsViewModel.SettingsEvent
 import my.passman.ui.textOf
+import my.passman.util.AutofillStatusChecker
 import my.passman.util.BiometricAvailability
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -87,6 +88,8 @@ class SettingsViewModelTest {
     private val pickedFiles = mockk<PickedFiles>(relaxUnitFun = true)
     private val pickedFile = mockk<Uri>()
     private val biometricAvailability = mockk<BiometricAvailability> { every { isAvailable() } returns true }
+    private var autofillEnabled = false
+    private val autofillStatusChecker = mockk<AutofillStatusChecker> { every { isEnabled() } answers { autofillEnabled } }
     private val eventBus = AppEventBus()
 
     @BeforeEach
@@ -107,6 +110,7 @@ class SettingsViewModelTest {
                 backupManager,
                 pickedFiles,
                 biometricAvailability,
+                autofillStatusChecker,
                 eventBus,
                 recordRepository,
             )
@@ -198,6 +202,31 @@ class SettingsViewModelTest {
 
             assertFalse(vm.state.showAutoLockDialog)
             coVerify { settingsRepository.setAutoLockTimeout(AutoLockTimeout.MINUTES_5) }
+        }
+
+    @Test
+    fun autofill_showsWhatTheSystemSays() =
+        runTest {
+            autofillEnabled = true
+
+            val vm = viewModel()
+
+            assertTrue(vm.state.isAutofillEnabled)
+        }
+
+    @Test
+    fun autofill_turnedOnInSystemSettings_showsOnceTheScreenComesBack() =
+        runTest {
+            val vm = viewModel()
+            assertFalse(vm.state.isAutofillEnabled)
+
+            autofillEnabled = true
+            advanceUntilIdle()
+            assertFalse(vm.state.isAutofillEnabled)
+
+            vm.refreshAutofillStatus()
+            advanceUntilIdle()
+            assertTrue(vm.state.isAutofillEnabled)
         }
 
     @Test

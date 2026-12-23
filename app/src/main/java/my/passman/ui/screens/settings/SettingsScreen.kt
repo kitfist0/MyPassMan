@@ -33,6 +33,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
 import my.passman.data.AppTheme
@@ -59,6 +61,9 @@ fun SettingsScreen(
     BackHandler {
         onBack()
     }
+
+    // Autofill is switched in the system's settings, which the row opens: back from there, ask again.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshAutofillStatus() }
 
     val createDocumentLauncher =
         rememberLauncherForActivityResult(
@@ -478,13 +483,6 @@ private fun GeneralSettingsCard(
                 onClick = { viewModel.showAutoLockDialog() },
             )
         }
-        val isAutofillEnabled =
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                val autofillManager = activity.getSystemService(android.view.autofill.AutofillManager::class.java)
-                autofillManager?.isAutofillSupported == true && autofillManager.hasEnabledAutofillServices()
-            } else {
-                false
-            }
         HorizontalDivider()
         SettingsItem(
             title = stringResource(R.string.settings_autofill),
@@ -503,7 +501,7 @@ private fun GeneralSettingsCard(
                 }
             },
             // The system decides, in its own settings: the row opens them.
-            trailing = { Switch(checked = isAutofillEnabled, onCheckedChange = null) },
+            trailing = { Switch(checked = state.isAutofillEnabled, onCheckedChange = null) },
         )
     }
 }

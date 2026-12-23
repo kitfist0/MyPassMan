@@ -12,6 +12,7 @@ data class SettingsScreenState(
     val isDynamicColorEnabled: Boolean = false,
     val isPinEnabled: Boolean = false,
     val isFingerprintEnabled: Boolean = false,
+    val isAutofillEnabled: Boolean = false,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.DEFAULT,
     val showPinHint: Boolean = false,
     val showSortDialog: Boolean = false,
