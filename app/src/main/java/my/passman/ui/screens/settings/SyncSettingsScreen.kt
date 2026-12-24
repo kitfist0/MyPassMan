@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -324,7 +325,7 @@ fun SyncSettingsScreen(
                         } else {
                             state.syncProblem?.let { problem ->
                                 Card(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                 ) {
                                     SyncProblemRow(
@@ -435,62 +436,93 @@ private fun SyncActionsCard(
     viewModel: SyncSettingsViewModel,
 ) {
     val enabled = !state.isWorking
-    SettingsCard {
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.sync_settings_provider)) },
-            supportingContent = {
-                Text(
+    // In groups as Settings has them: what sync is and does, then what ends it.
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        GroupCard {
+            SyncActionItem(
+                title = stringResource(R.string.sync_settings_provider),
+                icon = Icons.Outlined.Cloud,
+                value =
                     listOfNotNull(syncProviderLabel(state.syncProvider), state.syncAccountEmail?.takeIf { it.isNotBlank() })
                         .joinToString(" · "),
+                // Not clickable: to move to another cloud, the user turns sync off and picks again.
+                onClick = null,
+            )
+            HorizontalDivider()
+            SyncActionItem(
+                title = stringResource(R.string.settings_drive_sync_now),
+                icon = Icons.Outlined.Sync,
+                value = lastSyncedLabel(state.lastSyncedAt),
+                enabled = enabled,
+                onClick = { viewModel.syncNow() },
+            )
+            if (state.canRevealPassphrase) {
+                HorizontalDivider()
+                SyncActionItem(
+                    title = stringResource(R.string.sync_settings_show_passphrase),
+                    icon = Icons.Outlined.Visibility,
+                    enabled = enabled,
+                    onClick = { viewModel.onRevealPassphraseClick() },
                 )
-            },
-            // Not clickable: to move to another cloud, the user turns sync off and picks again.
-            leadingContent = { SettingsIcon(Icons.Outlined.Cloud) },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_drive_sync_now)) },
-            supportingContent = { Text(lastSyncedLabel(state.lastSyncedAt)) },
-            leadingContent = { SettingsIcon(Icons.Outlined.Sync) },
-            modifier = Modifier.clickable(enabled = enabled) { viewModel.syncNow() },
-        )
-        if (state.canRevealPassphrase) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.sync_settings_show_passphrase)) },
-                leadingContent = { SettingsIcon(Icons.Outlined.Visibility) },
-                modifier = Modifier.clickable(enabled = enabled) { viewModel.onRevealPassphraseClick() },
+            }
+            HorizontalDivider()
+            SyncActionItem(
+                title = stringResource(R.string.sync_settings_change_passphrase),
+                icon = Icons.Outlined.Key,
+                enabled = enabled,
+                onClick = { viewModel.showChangePassphraseDialog() },
             )
         }
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.sync_settings_change_passphrase)) },
-            leadingContent = { SettingsIcon(Icons.Outlined.Key) },
-            modifier = Modifier.clickable(enabled = enabled) { viewModel.showChangePassphraseDialog() },
-        )
-        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.sync_settings_disable)) },
-            leadingContent = { SettingsIcon(Icons.Outlined.CloudOff) },
-            modifier = Modifier.clickable(enabled = enabled) { viewModel.showDisableSyncDialog() },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.sync_settings_delete_backup)) },
-            leadingContent = { SettingsIcon(Icons.Outlined.DeleteForever) },
-            colors =
-                ListItemDefaults.colors(
-                    headlineColor = MaterialTheme.colorScheme.error,
-                    leadingIconColor = MaterialTheme.colorScheme.error,
-                ),
-            modifier = Modifier.clickable(enabled = enabled) { viewModel.showDeleteBackupDialog() },
-        )
+        GroupCard {
+            SyncActionItem(
+                title = stringResource(R.string.sync_settings_disable),
+                icon = Icons.Outlined.CloudOff,
+                enabled = enabled,
+                onClick = { viewModel.showDisableSyncDialog() },
+            )
+            HorizontalDivider()
+            SyncActionItem(
+                title = stringResource(R.string.sync_settings_delete_backup),
+                icon = Icons.Outlined.DeleteForever,
+                enabled = enabled,
+                destructive = true,
+                onClick = { viewModel.showDeleteBackupDialog() },
+            )
+        }
     }
 }
 
+/**
+ * A row of a sync [GroupCard], as Settings' rows look; unlike them it can be shown but not tapped,
+ * while sync is busy or when it only says how things are.
+ */
 @Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column(content = content)
-    }
+private fun SyncActionItem(
+    title: String,
+    icon: ImageVector,
+    onClick: (() -> Unit)?,
+    value: String? = null,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        leadingContent = { SettingsIcon(icon) },
+        supportingContent = value?.let { { Text(it) } },
+        // The card's tone shows through, as in Settings.
+        colors =
+            if (destructive) {
+                ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    headlineColor = MaterialTheme.colorScheme.error,
+                    leadingIconColor = MaterialTheme.colorScheme.error,
+                )
+            } else {
+                ListItemDefaults.colors(containerColor = Color.Transparent)
+            },
+        modifier = if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier,
+    )
 }
