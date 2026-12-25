@@ -3,7 +3,7 @@ package my.passman.data.bitwarden
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
-import my.passman.data.BackupManager
+import my.passman.data.backup.BackupManager
 import javax.inject.Inject
 import javax.inject.Singleton
 

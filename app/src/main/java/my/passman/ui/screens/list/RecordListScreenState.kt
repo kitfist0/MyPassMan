@@ -1,7 +1,7 @@
 package my.passman.ui.screens.list
 
-import my.passman.data.RecordWithTag
-import my.passman.data.Tag
+import my.passman.data.record.RecordWithTag
+import my.passman.data.tag.Tag
 
 data class RecordListScreenState(
     val records: List<RecordWithTag> = emptyList(),

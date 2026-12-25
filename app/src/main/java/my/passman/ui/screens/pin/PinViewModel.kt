@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import my.passman.data.SettingsRepository
+import my.passman.data.settings.SettingsRepository
 import my.passman.util.BiometricAvailability
 import kotlin.time.Duration.Companion.milliseconds
 

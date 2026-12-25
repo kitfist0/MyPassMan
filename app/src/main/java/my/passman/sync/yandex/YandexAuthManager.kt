@@ -7,7 +7,7 @@ import com.yandex.authsdk.YandexAuthOptions
 import com.yandex.authsdk.YandexAuthSdk
 import com.yandex.authsdk.YandexAuthSdkContract
 import dagger.hilt.android.qualifiers.ApplicationContext
-import my.passman.data.SettingsRepository
+import my.passman.data.settings.SettingsRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.yandex.authsdk.YandexAuthResult as SdkYandexAuthResult

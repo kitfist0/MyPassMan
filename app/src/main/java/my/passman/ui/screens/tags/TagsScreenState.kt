@@ -1,7 +1,7 @@
 package my.passman.ui.screens.tags
 
-import my.passman.data.Tag
-import my.passman.data.TagColor
+import my.passman.data.tag.Tag
+import my.passman.data.tag.TagColor
 
 data class TagsScreenState(
     val tags: List<Tag> = emptyList(),

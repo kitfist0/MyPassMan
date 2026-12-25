@@ -10,11 +10,11 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 import my.passman.R
-import my.passman.data.FieldKind
-import my.passman.data.Record
-import my.passman.data.RecordField
-import my.passman.data.RecordType
-import my.passman.data.WifiSecurity
+import my.passman.data.record.FieldKind
+import my.passman.data.record.Record
+import my.passman.data.record.RecordField
+import my.passman.data.record.RecordType
+import my.passman.data.record.WifiSecurity
 
 /** How record types and their fields are named and shown. */
 object RecordTypeUi {

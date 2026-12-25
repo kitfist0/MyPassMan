@@ -36,9 +36,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
-import my.passman.data.AppTheme
-import my.passman.data.AutoLockTimeout
-import my.passman.data.SortOrder
+import my.passman.data.settings.AppTheme
+import my.passman.data.settings.AutoLockTimeout
+import my.passman.data.settings.SortOrder
 import my.passman.ui.components.GroupCard
 import my.passman.ui.components.HintBanner
 import my.passman.util.BiometricAuthenticator

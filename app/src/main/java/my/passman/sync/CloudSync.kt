@@ -1,11 +1,11 @@
 package my.passman.sync
 
 import kotlinx.coroutines.flow.first
-import my.passman.data.BackupManager
-import my.passman.data.NewerBackupFormatException
-import my.passman.data.SettingsRepository
-import my.passman.data.SyncProblem
-import my.passman.data.VaultChangeTracker
+import my.passman.data.backup.BackupManager
+import my.passman.data.backup.NewerBackupFormatException
+import my.passman.data.settings.SettingsRepository
+import my.passman.data.settings.SyncProblem
+import my.passman.data.db.VaultChangeTracker
 import my.passman.util.runSuspendCatching
 import javax.crypto.BadPaddingException
 import javax.inject.Inject

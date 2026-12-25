@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import my.passman.data.TagColor
+import my.passman.data.tag.TagColor
 import my.passman.ui.theme.accent
 
 /** A small dot in the tag's accent; the uncolored [TagColor.DEFAULT] is drawn as an empty ring. */

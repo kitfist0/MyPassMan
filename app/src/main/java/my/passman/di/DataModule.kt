@@ -10,11 +10,11 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import my.passman.data.AppDatabase
-import my.passman.data.EncryptedOpenHelperFactory
-import my.passman.data.RecordDao
-import my.passman.data.TagDao
-import my.passman.data.VaultStateDao
+import my.passman.data.db.AppDatabase
+import my.passman.data.db.EncryptedOpenHelperFactory
+import my.passman.data.record.RecordDao
+import my.passman.data.tag.TagDao
+import my.passman.data.db.VaultStateDao
 import javax.inject.Singleton
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")

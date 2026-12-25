@@ -4,7 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import my.passman.data.TagColor
+import my.passman.data.tag.TagColor
 
 /** Fill of a tag and the color of its label on top of that fill. */
 @Immutable

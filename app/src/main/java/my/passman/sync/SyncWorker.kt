@@ -7,8 +7,8 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
-import my.passman.data.SettingsRepository
-import my.passman.data.SyncProvider
+import my.passman.data.settings.SettingsRepository
+import my.passman.data.settings.SyncProvider
 import my.passman.sync.google.GoogleSyncManager
 import my.passman.sync.yandex.YandexSyncManager
 

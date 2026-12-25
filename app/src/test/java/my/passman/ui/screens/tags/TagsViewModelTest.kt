@@ -16,10 +16,10 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import my.passman.data.SaveTagResult
-import my.passman.data.Tag
-import my.passman.data.TagColor
-import my.passman.data.TagRepository
+import my.passman.data.tag.SaveTagResult
+import my.passman.data.tag.Tag
+import my.passman.data.tag.TagColor
+import my.passman.data.tag.TagRepository
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach

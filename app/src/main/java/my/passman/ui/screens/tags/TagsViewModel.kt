@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import my.passman.data.SaveTagResult
-import my.passman.data.Tag
-import my.passman.data.TagColor
-import my.passman.data.TagRepository
+import my.passman.data.tag.SaveTagResult
+import my.passman.data.tag.Tag
+import my.passman.data.tag.TagColor
+import my.passman.data.tag.TagRepository
 import my.passman.ui.AppEventBus
 import my.passman.ui.reportVaultError
 import my.passman.ui.valuesOrReport

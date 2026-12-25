@@ -13,9 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import my.passman.data.Record
-import my.passman.data.RecordType
-import my.passman.data.website
+import my.passman.data.record.Record
+import my.passman.data.record.RecordType
+import my.passman.data.record.website
 import my.passman.ui.components.ServiceIcon
 
 /**

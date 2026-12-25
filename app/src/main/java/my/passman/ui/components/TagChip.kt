@@ -13,8 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import my.passman.data.Tag
-import my.passman.data.TagColor
+import my.passman.data.tag.Tag
+import my.passman.data.tag.TagColor
 import my.passman.ui.theme.scheme
 
 /**

@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import my.passman.R
-import my.passman.data.BackupManager
-import my.passman.data.NewerBackupFormatException
-import my.passman.data.PickedFiles
+import my.passman.data.backup.BackupManager
+import my.passman.data.backup.NewerBackupFormatException
+import my.passman.data.backup.PickedFiles
 import my.passman.data.bitwarden.AccountRestrictedBitwardenExportException
 import my.passman.data.bitwarden.BitwardenImportResult
 import my.passman.data.bitwarden.BitwardenImporter

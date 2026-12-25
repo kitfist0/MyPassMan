@@ -8,11 +8,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import my.passman.data.Record
-import my.passman.data.RecordRepository
-import my.passman.data.RecordType
-import my.passman.data.login
-import my.passman.data.SettingsRepository
+import my.passman.data.record.Record
+import my.passman.data.record.RecordRepository
+import my.passman.data.record.RecordType
+import my.passman.data.record.login
+import my.passman.data.settings.SettingsRepository
 import javax.inject.Inject
 
 @HiltViewModel

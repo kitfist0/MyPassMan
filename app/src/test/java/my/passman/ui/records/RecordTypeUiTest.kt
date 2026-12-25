@@ -1,8 +1,8 @@
 package my.passman.ui.records
 
-import my.passman.data.Record
-import my.passman.data.RecordField
-import my.passman.data.RecordType
+import my.passman.data.record.Record
+import my.passman.data.record.RecordField
+import my.passman.data.record.RecordType
 import my.passman.ui.records.RecordTypeUi.SummaryLine
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

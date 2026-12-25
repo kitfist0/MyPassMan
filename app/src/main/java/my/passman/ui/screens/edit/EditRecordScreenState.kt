@@ -1,7 +1,7 @@
 package my.passman.ui.screens.edit
 
-import my.passman.data.RecordType
-import my.passman.data.Tag
+import my.passman.data.record.RecordType
+import my.passman.data.tag.Tag
 
 data class EditRecordScreenState(
     val recordId: Long? = null,

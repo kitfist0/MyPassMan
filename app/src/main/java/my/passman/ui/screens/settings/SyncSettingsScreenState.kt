@@ -1,7 +1,7 @@
 package my.passman.ui.screens.settings
 
-import my.passman.data.SyncProblem
-import my.passman.data.SyncProvider
+import my.passman.data.settings.SyncProblem
+import my.passman.data.settings.SyncProvider
 
 data class SyncSettingsScreenState(
     val syncProvider: SyncProvider = SyncProvider.NONE,

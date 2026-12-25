@@ -1,6 +1,6 @@
 package my.passman.util
 
-import my.passman.data.IsoDate
+import my.passman.data.record.IsoDate
 import java.text.DateFormat
 import java.util.Locale
 import java.util.TimeZone

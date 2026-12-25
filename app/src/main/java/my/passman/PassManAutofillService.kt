@@ -23,10 +23,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import my.passman.data.RecordRepository
-import my.passman.data.RecordType
-import my.passman.data.login
-import my.passman.data.secret
+import my.passman.data.record.RecordRepository
+import my.passman.data.record.RecordType
+import my.passman.data.record.login
+import my.passman.data.record.secret
 import my.passman.ui.autofill.AutofillAuthActivity
 import javax.inject.Inject
 
@@ -109,7 +109,7 @@ class PassManAutofillService : AutofillService() {
     }
 
     private fun buildFillResponse(
-        records: List<my.passman.data.Record>, 
+        records: List<my.passman.data.record.Record>, 
         parsed: AutofillUtils.ParsedStructure
     ): FillResponse {
         val responseBuilder = FillResponse.Builder()
@@ -161,8 +161,8 @@ class PassManAutofillService : AutofillService() {
 
         if (password.isNotEmpty()) {
             scope.launch {
-                val record = my.passman.data.Record.ofLogin(
-                    uuid = my.passman.data.Record.newUuid(),
+                val record = my.passman.data.record.Record.ofLogin(
+                    uuid = my.passman.data.record.Record.newUuid(),
                     created = System.currentTimeMillis(),
                     modified = System.currentTimeMillis(),
                     name = name,

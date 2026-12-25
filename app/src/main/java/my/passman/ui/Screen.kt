@@ -1,6 +1,6 @@
 package my.passman.ui
 
-import my.passman.data.RecordType
+import my.passman.data.record.RecordType
 import my.passman.ui.screens.pin.PinMode
 import java.util.UUID
 

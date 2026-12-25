@@ -1,6 +1,6 @@
 package my.passman.sync.yandex
 
-import my.passman.data.SyncProvider
+import my.passman.data.settings.SyncProvider
 import my.passman.sync.BackupStore
 import my.passman.sync.CloudAccess
 import my.passman.sync.CloudBackend

@@ -18,10 +18,10 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import my.passman.data.AppTheme
-import my.passman.data.AutoLockTimeout
-import my.passman.data.SettingsRepository
-import my.passman.data.SyncProvider
+import my.passman.data.settings.AppTheme
+import my.passman.data.settings.AutoLockTimeout
+import my.passman.data.settings.SettingsRepository
+import my.passman.data.settings.SyncProvider
 import my.passman.sync.SyncResult
 import my.passman.sync.SyncScheduler
 import my.passman.sync.google.GoogleSyncManager

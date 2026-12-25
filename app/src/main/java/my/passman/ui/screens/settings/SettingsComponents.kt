@@ -23,8 +23,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import my.passman.R
-import my.passman.data.SyncProblem
-import my.passman.data.SyncProvider
+import my.passman.data.settings.SyncProblem
+import my.passman.data.settings.SyncProvider
 import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.dialogWidth
 import my.passman.util.DateFormats

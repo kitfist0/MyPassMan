@@ -42,7 +42,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
-import my.passman.data.SyncProvider
+import my.passman.data.settings.SyncProvider
 import my.passman.ui.components.GroupCard
 import my.passman.ui.components.HintBanner
 import my.passman.ui.components.readableContentWidth

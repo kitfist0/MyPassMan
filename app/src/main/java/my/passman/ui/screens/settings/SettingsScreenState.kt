@@ -1,10 +1,10 @@
 package my.passman.ui.screens.settings
 
-import my.passman.data.AppTheme
-import my.passman.data.AutoLockTimeout
-import my.passman.data.SortOrder
-import my.passman.data.SyncProblem
-import my.passman.data.SyncProvider
+import my.passman.data.settings.AppTheme
+import my.passman.data.settings.AutoLockTimeout
+import my.passman.data.settings.SortOrder
+import my.passman.data.settings.SyncProblem
+import my.passman.data.settings.SyncProvider
 
 data class SettingsScreenState(
     val sortOrder: SortOrder = SortOrder.BY_NAME,

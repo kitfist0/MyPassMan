@@ -4,10 +4,10 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
-import my.passman.data.BackupManager
-import my.passman.data.BackupManager.BackupPayload
-import my.passman.data.RecordField
-import my.passman.data.RecordType
+import my.passman.data.backup.BackupManager
+import my.passman.data.backup.BackupManager.BackupPayload
+import my.passman.data.record.RecordField
+import my.passman.data.record.RecordType
 import my.passman.util.Argon2id
 import org.bouncycastle.util.encoders.Base64
 import org.junit.jupiter.api.Assertions.assertEquals

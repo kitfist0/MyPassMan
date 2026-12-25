@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import my.passman.data.AppTheme
-import my.passman.data.AutoLockTimeout
-import my.passman.data.SettingsRepository
-import my.passman.data.SyncProvider
+import my.passman.data.settings.AppTheme
+import my.passman.data.settings.AutoLockTimeout
+import my.passman.data.settings.SettingsRepository
+import my.passman.data.settings.SyncProvider
 import my.passman.sync.SyncScheduler
 import my.passman.sync.google.GoogleSyncManager
 import my.passman.sync.yandex.YandexSyncManager

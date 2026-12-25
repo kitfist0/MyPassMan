@@ -43,11 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
-import my.passman.data.Record
-import my.passman.data.RecordField
-import my.passman.data.RecordType
-import my.passman.data.Tag
-import my.passman.data.TagColor
+import my.passman.data.record.Record
+import my.passman.data.record.RecordField
+import my.passman.data.record.RecordType
+import my.passman.data.tag.Tag
+import my.passman.data.tag.TagColor
 import my.passman.ui.components.HintBanner
 import my.passman.ui.components.RecordBoundsTransform
 import my.passman.ui.components.TagChip

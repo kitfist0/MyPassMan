@@ -1,7 +1,7 @@
 package my.passman.sync
 
-import my.passman.data.SettingsRepository
-import my.passman.data.SyncProblem
+import my.passman.data.settings.SettingsRepository
+import my.passman.data.settings.SyncProblem
 
 /**
  * Keeps [SettingsRepository.syncProblem] in step with each pass's outcome, wherever the pass ran

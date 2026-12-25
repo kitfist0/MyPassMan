@@ -4,7 +4,7 @@ import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
-import my.passman.data.AppTheme
+import my.passman.data.settings.AppTheme
 import javax.inject.Inject
 
 /**

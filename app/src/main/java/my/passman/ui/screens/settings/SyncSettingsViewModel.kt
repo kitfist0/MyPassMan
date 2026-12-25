@@ -16,9 +16,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import my.passman.R
-import my.passman.data.SettingsRepository
-import my.passman.data.SyncProblem
-import my.passman.data.SyncProvider
+import my.passman.data.settings.SettingsRepository
+import my.passman.data.settings.SyncProblem
+import my.passman.data.settings.SyncProvider
 import my.passman.sync.SyncResult
 import my.passman.sync.SyncScheduler
 import my.passman.sync.google.GoogleDriveAuthResult

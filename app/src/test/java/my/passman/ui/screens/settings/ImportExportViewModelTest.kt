@@ -14,9 +14,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import my.passman.R
-import my.passman.data.BackupManager
-import my.passman.data.NewerBackupFormatException
-import my.passman.data.PickedFiles
+import my.passman.data.backup.BackupManager
+import my.passman.data.backup.NewerBackupFormatException
+import my.passman.data.backup.PickedFiles
 import my.passman.data.bitwarden.AccountRestrictedBitwardenExportException
 import my.passman.data.bitwarden.BitwardenImportResult
 import my.passman.data.bitwarden.BitwardenImporter

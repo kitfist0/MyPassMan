@@ -12,9 +12,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import my.passman.data.Record
-import my.passman.data.RecordRepository
-import my.passman.data.SettingsRepository
+import my.passman.data.record.Record
+import my.passman.data.record.RecordRepository
+import my.passman.data.settings.SettingsRepository
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

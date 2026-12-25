@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.passman.R
-import my.passman.data.Tag
-import my.passman.data.TagColor
+import my.passman.data.tag.Tag
+import my.passman.data.tag.TagColor
 import my.passman.ui.components.DialogWidthProperties
 import my.passman.ui.components.dialogWidth
 import my.passman.ui.components.readableContentWidth

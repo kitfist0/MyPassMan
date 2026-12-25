@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
-import my.passman.data.AppTheme
+import my.passman.data.settings.AppTheme
 
 private val DarkColorScheme =
     darkColorScheme(
