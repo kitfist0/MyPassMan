@@ -4,10 +4,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import my.passman.data.backup.BackupManager.BackupPayload
+import my.passman.data.backup.importedComment
+import my.passman.data.backup.importedFields
+import my.passman.data.backup.tagName
 import my.passman.data.record.Record
 import my.passman.data.record.RecordField
 import my.passman.data.record.RecordType
-import my.passman.data.record.normalize
 import my.passman.data.tag.Tag
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -183,9 +185,9 @@ private fun BitwardenItem.toRecord(
         modified = date(revisionDate) ?: now,
         type = recordType,
         name = name?.trim().orEmpty().ifEmpty { "Bitwarden" },
-        fields = fieldsOf(recordType, values),
+        fields = importedFields(recordType, values),
         // A secure note's notes are its text; any other item's notes are its comment.
-        comment = comment(notes.takeIf { type != SECURE_NOTE }, extras),
+        comment = importedComment(notes.takeIf { type != SECURE_NOTE }, extras),
         tagUuid = tagUuid,
     )
 }
@@ -234,40 +236,6 @@ private fun BitwardenIdentity?.fields(extras: MutableList<Pair<String, String?>>
                 .joinToString("\n"),
     )
 }
-
-/** The type's own fields, kept as the editor would keep them: normalized, blank ones left out. */
-private fun fieldsOf(
-    type: RecordType,
-    values: Map<String, String?>,
-): Map<String, String> =
-    type.fields
-        .mapNotNull { spec ->
-            val raw = values[spec.key] ?: return@mapNotNull null
-            val value = if (spec.kind.concealed) raw else raw.trim()
-            spec.key to spec.kind.normalize(value)
-        }.filter { it.second.isNotBlank() }
-        .toMap()
-
-/** The item's notes, then what it had no field for here, one "name: value" a line. */
-private fun comment(
-    notes: String?,
-    extras: List<Pair<String, String?>>,
-): String {
-    val lines = extras.filter { !it.second.isNullOrBlank() }.map { (name, value) -> if (name.isBlank()) value!! else "$name: $value" }
-    return listOfNotNull(notes?.trim()?.takeIf(String::isNotEmpty), lines.takeIf { it.isNotEmpty() }?.joinToString("\n"))
-        .joinToString("\n\n")
-}
-
-/** A folder's name as a tag's: letters, digits, dots and hyphens ("Work/Banks" → "Work-Banks"), or none. */
-internal fun tagName(folder: String): String? =
-    folder
-        .map { if (it.isLetterOrDigit() || it == '.' || it == '-') it else '-' }
-        .joinToString("")
-        .replace(Regex("-{2,}"), "-")
-        .trim('-')
-        .take(Tag.MAX_NAME_LENGTH)
-        .trimEnd('-')
-        .takeIf(Tag::isValidName)
 
 private fun isUuid(text: String): Boolean = runCatching { UUID.fromString(text) }.isSuccess && text.length == UUID_LENGTH
 
