@@ -15,6 +15,10 @@ import my.passman.R
 import my.passman.data.BackupManager
 import my.passman.data.NewerBackupFormatException
 import my.passman.data.PickedFiles
+import my.passman.data.bitwarden.AccountRestrictedBitwardenExportException
+import my.passman.data.bitwarden.BitwardenImportResult
+import my.passman.data.bitwarden.BitwardenImporter
+import my.passman.data.bitwarden.NotABitwardenExportException
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.Text
@@ -24,11 +28,13 @@ import javax.crypto.BadPaddingException
 import javax.inject.Inject
 
 /**
- * Moves records in and out of the app through files: this app's encrypted backup both ways.
+ * Moves records in and out of the app through files: this app's encrypted backup both ways, and
+ * a Bitwarden JSON export in.
  */
 @HiltViewModel
 class ImportExportViewModel @Inject constructor(
     private val backupManager: BackupManager,
+    private val bitwardenImporter: BitwardenImporter,
     private val pickedFiles: PickedFiles,
     private val eventBus: AppEventBus,
 ) : ViewModel() {
@@ -44,6 +50,8 @@ class ImportExportViewModel @Inject constructor(
         data object RequestExportFile : ImportExportEvent()
 
         data object RequestImportFile : ImportExportEvent()
+
+        data object RequestBitwardenFile : ImportExportEvent()
     }
 
     private var pendingPassword = charArrayOf()
@@ -59,12 +67,34 @@ class ImportExportViewModel @Inject constructor(
         viewModelScope.launch { _events.send(ImportExportEvent.RequestImportFile) }
     }
 
+    fun onBitwardenImportClick() {
+        viewModelScope.launch { _events.send(ImportExportEvent.RequestBitwardenFile) }
+    }
+
     fun onImportFileSelected(uri: Uri) {
         viewModelScope.launch {
             readFile(uri)?.let { data ->
                 pendingFile = data
                 _uiState.update { it.copy(passwordDialog = FilePassword.IMPORT) }
             }
+        }
+    }
+
+    /** Imports an unprotected export straight away; a password-protected one once its password is in. */
+    fun onBitwardenFileSelected(uri: Uri) {
+        viewModelScope.launch {
+            val data = readFile(uri) ?: return@launch
+            runSuspendCatching { bitwardenImporter.needsPassword(data) }.fold(
+                onSuccess = { needsPassword ->
+                    if (needsPassword) {
+                        pendingFile = data
+                        _uiState.update { it.copy(passwordDialog = FilePassword.BITWARDEN) }
+                    } else {
+                        importBitwarden(data, password = null)
+                    }
+                },
+                onFailure = { eventBus.send(AppEvent.ShowToast(bitwardenError(it))) },
+            )
         }
     }
 
@@ -89,6 +119,7 @@ class ImportExportViewModel @Inject constructor(
         when (purpose) {
             FilePassword.EXPORT -> viewModelScope.launch { _events.send(ImportExportEvent.RequestExportFile) }
             FilePassword.IMPORT -> takePendingFile()?.let(::importBackup)
+            FilePassword.BITWARDEN -> takePendingFile()?.let { importBitwarden(it, pendingPassword) }
         }
     }
 
@@ -136,6 +167,17 @@ class ImportExportViewModel @Inject constructor(
         )
     }
 
+    private fun importBitwarden(
+        data: ByteArray,
+        password: CharArray?,
+    ) {
+        importing(
+            action = { bitwardenImporter.import(data, password) },
+            success = ::bitwardenSuccess,
+            error = ::bitwardenError,
+        )
+    }
+
     /** Runs an import with the busy indicator up, wiping the password whatever happens. */
     private fun <T> importing(
         action: suspend () -> T,
@@ -156,6 +198,21 @@ class ImportExportViewModel @Inject constructor(
             eventBus.send(AppEvent.ShowToast(result.fold(onSuccess = success, onFailure = error)))
         }
     }
+
+    private fun bitwardenSuccess(result: BitwardenImportResult): Text =
+        if (result.skipped == 0) {
+            textOf(R.string.bitwarden_import_success, result.imported)
+        } else {
+            textOf(R.string.bitwarden_import_success_skipped, result.imported, result.skipped)
+        }
+
+    private fun bitwardenError(e: Throwable): Text =
+        when (e) {
+            is BadPaddingException -> textOf(R.string.import_error_wrong_password)
+            is AccountRestrictedBitwardenExportException -> textOf(R.string.bitwarden_error_account_restricted)
+            is NotABitwardenExportException -> textOf(R.string.bitwarden_error_not_export)
+            else -> textOf(R.string.import_error, e.message.toString())
+        }
 
     private suspend fun readFile(uri: Uri): ByteArray? =
         runSuspendCatching { pickedFiles.read(uri) }
@@ -180,8 +237,9 @@ data class ImportExportState(
     val isImporting: Boolean = false,
 )
 
-/** What a file password is for: a new backup's or an old backup's. */
+/** What a file password is for: a new backup's, an old backup's, or a Bitwarden export's. */
 enum class FilePassword {
     EXPORT,
     IMPORT,
+    BITWARDEN,
 }

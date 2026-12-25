@@ -155,6 +155,14 @@
     <string name="settings_import_export">Import and Export</string>
     <string name="settings_export_summary">To an encrypted MyPassMan backup file</string>
     <string name="settings_import_summary">From a MyPassMan backup file</string>
+    <string name="bitwarden_import">Import from Bitwarden</string>
+    <string name="bitwarden_import_summary">From a JSON export, with or without a password</string>
+    <string name="bitwarden_password_title">Export Password</string>
+    <string name="bitwarden_password_message">Enter the password the Bitwarden export was protected with.</string>
+    <string name="bitwarden_import_success">Records imported from Bitwarden: %1$d</string>
+    <string name="bitwarden_import_success_skipped">Records imported from Bitwarden: %1$d. Items of types the app does not have, skipped: %2$d</string>
+    <string name="bitwarden_error_not_export">This file is not a Bitwarden JSON export</string>
+    <string name="bitwarden_error_account_restricted">Only Bitwarden can open this export. Export again as password-protected JSON.</string>
     <string name="backup_password_title">Backup Password</string>
     <string name="backup_password_message">Enter a password to encrypt/decrypt your backup. You will need this password to restore data.</string>
     <string name="password_requirement_min_length">At least 8 characters</string>

@@ -17,6 +17,10 @@ import my.passman.R
 import my.passman.data.BackupManager
 import my.passman.data.NewerBackupFormatException
 import my.passman.data.PickedFiles
+import my.passman.data.bitwarden.AccountRestrictedBitwardenExportException
+import my.passman.data.bitwarden.BitwardenImportResult
+import my.passman.data.bitwarden.BitwardenImporter
+import my.passman.data.bitwarden.NotABitwardenExportException
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.screens.settings.ImportExportViewModel.ImportExportEvent
@@ -31,10 +35,12 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import javax.crypto.AEADBadTagException
+import javax.crypto.BadPaddingException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImportExportViewModelTest {
     private val backupManager = mockk<BackupManager>(relaxUnitFun = true)
+    private val bitwardenImporter = mockk<BitwardenImporter>()
     private val pickedFiles = mockk<PickedFiles>(relaxUnitFun = true)
     private val pickedFile = mockk<Uri>()
     private val eventBus = AppEventBus()
@@ -50,7 +56,7 @@ class ImportExportViewModelTest {
     }
 
     @Suppress("UnusedReceiverParameter")
-    private fun TestScope.viewModel() = ImportExportViewModel(backupManager, pickedFiles, eventBus)
+    private fun TestScope.viewModel() = ImportExportViewModel(backupManager, bitwardenImporter, pickedFiles, eventBus)
 
     private val ImportExportViewModel.state get() = uiState.value
 
@@ -267,7 +273,126 @@ class ImportExportViewModelTest {
             }
     }
 
+    @Nested
+    inner class Bitwarden {
+        @Test
+        fun click_requestsFile() =
+            runTest {
+                val vm = viewModel()
+
+                vm.onBitwardenImportClick()
+                advanceUntilIdle()
+
+                assertEquals(listOf(ImportExportEvent.RequestBitwardenFile), vm.events.drain())
+            }
+
+        @Test
+        fun plainExport_importsWithoutAskingAPassword() =
+            runTest {
+                coEvery { pickedFiles.read(pickedFile) } returns EXPORT
+                coEvery { bitwardenImporter.needsPassword(EXPORT) } returns false
+                coEvery { bitwardenImporter.import(EXPORT, null, any()) } returns BitwardenImportResult(imported = 4, skipped = 0)
+                val vm = viewModel()
+
+                vm.onBitwardenFileSelected(pickedFile)
+                advanceUntilIdle()
+
+                assertNull(vm.state.passwordDialog)
+                assertFalse(vm.state.isImporting)
+                assertEquals(toast(R.string.bitwarden_import_success, 4), toasts())
+            }
+
+        @Test
+        fun protectedExport_asksItsPassword_thenImports_andForgetsIt() =
+            runTest {
+                val passed = mutableListOf<CharArray?>()
+                val seen = mutableListOf<String?>()
+                coEvery { pickedFiles.read(pickedFile) } returns EXPORT
+                coEvery { bitwardenImporter.needsPassword(EXPORT) } returns true
+                coEvery { bitwardenImporter.import(EXPORT, captureNullable(passed), any()) } answers {
+                    seen += secondArg<CharArray?>()?.let(::String)
+                    BitwardenImportResult(imported = 3, skipped = 2)
+                }
+                val vm = viewModel()
+
+                vm.onBitwardenFileSelected(pickedFile)
+                advanceUntilIdle()
+                assertEquals(FilePassword.BITWARDEN, vm.state.passwordDialog)
+                // The export's own password, whatever this app's rules for new ones.
+                assertTrue(vm.checkPassword("pw").isAcceptable)
+
+                vm.onPasswordEntered("pw")
+                advanceUntilIdle()
+
+                assertNull(vm.state.passwordDialog)
+                assertEquals(listOf<String?>("pw"), seen)
+                assertTrue(passed.single()!!.all { it == '\u0000' })
+                assertEquals(toast(R.string.bitwarden_import_success_skipped, 3, 2), toasts())
+            }
+
+        @Test
+        fun protectedExport_wrongPassword_saysSo() =
+            runTest {
+                coEvery { pickedFiles.read(pickedFile) } returns EXPORT
+                coEvery { bitwardenImporter.needsPassword(EXPORT) } returns true
+                coEvery { bitwardenImporter.import(EXPORT, any(), any()) } throws BadPaddingException()
+                val vm = viewModel()
+
+                vm.onBitwardenFileSelected(pickedFile)
+                advanceUntilIdle()
+                vm.onPasswordEntered("wrong")
+                advanceUntilIdle()
+
+                assertEquals(toast(R.string.import_error_wrong_password), toasts())
+            }
+
+        @Test
+        fun dismissedPassword_importsNothing() =
+            runTest {
+                coEvery { pickedFiles.read(pickedFile) } returns EXPORT
+                coEvery { bitwardenImporter.needsPassword(EXPORT) } returns true
+                val vm = viewModel()
+                vm.onBitwardenFileSelected(pickedFile)
+                advanceUntilIdle()
+
+                vm.dismissPasswordDialog()
+                vm.onPasswordEntered("pw")
+                advanceUntilIdle()
+
+                assertNull(vm.state.passwordDialog)
+                coVerify(exactly = 0) { bitwardenImporter.import(any(), any(), any()) }
+            }
+
+        @Test
+        fun accountRestrictedExport_explainsHowToExportAgain() =
+            runTest {
+                coEvery { pickedFiles.read(pickedFile) } returns EXPORT
+                coEvery { bitwardenImporter.needsPassword(EXPORT) } throws AccountRestrictedBitwardenExportException()
+                val vm = viewModel()
+
+                vm.onBitwardenFileSelected(pickedFile)
+                advanceUntilIdle()
+
+                assertNull(vm.state.passwordDialog)
+                assertEquals(toast(R.string.bitwarden_error_account_restricted), toasts())
+            }
+
+        @Test
+        fun otherFile_isNotAnExport() =
+            runTest {
+                coEvery { pickedFiles.read(pickedFile) } returns EXPORT
+                coEvery { bitwardenImporter.needsPassword(EXPORT) } throws NotABitwardenExportException()
+                val vm = viewModel()
+
+                vm.onBitwardenFileSelected(pickedFile)
+                advanceUntilIdle()
+
+                assertEquals(toast(R.string.bitwarden_error_not_export), toasts())
+            }
+    }
+
     private companion object {
         val BACKUP = byteArrayOf(7, 8, 9)
+        val EXPORT = "{}".toByteArray()
     }
 }

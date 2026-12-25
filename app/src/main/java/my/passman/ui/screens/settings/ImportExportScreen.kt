@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,7 +27,7 @@ import my.passman.R
 import my.passman.ui.components.GroupCard
 import my.passman.ui.screens.settings.ImportExportViewModel.ImportExportEvent
 
-/** Records in and out through files: this app's backup both ways. */
+/** Records in and out through files: this app's backup both ways, and other apps' exports in. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportExportScreen(
@@ -47,11 +48,17 @@ fun ImportExportScreen(
             ActivityResultContracts.OpenDocument(),
         ) { uri -> uri?.let(viewModel::onImportFileSelected) }
 
+    val openBitwardenLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let(viewModel::onBitwardenFileSelected) }
+
     LaunchedEffect(viewModel) {
         for (event in viewModel.events) {
             when (event) {
                 ImportExportEvent.RequestExportFile -> createDocumentLauncher.launch("mypassman_backup.pman")
                 ImportExportEvent.RequestImportFile -> openBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                ImportExportEvent.RequestBitwardenFile -> openBitwardenLauncher.launch(arrayOf("application/json", "*/*"))
             }
         }
     }
@@ -63,7 +70,7 @@ fun ImportExportScreen(
         val missingRequirements = check.missingRequirements
 
         SettingsDialog(
-            title = stringResource(R.string.backup_password_title),
+            title = stringResource(if (purpose == FilePassword.BITWARDEN) R.string.bitwarden_password_title else R.string.backup_password_title),
             onDismissRequest = { viewModel.dismissPasswordDialog() },
             actions = {
                 TextButton(onClick = { viewModel.dismissPasswordDialog() }) {
@@ -78,7 +85,7 @@ fun ImportExportScreen(
             },
         ) {
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                Text(stringResource(R.string.backup_password_message))
+                Text(stringResource(if (purpose == FilePassword.BITWARDEN) R.string.bitwarden_password_message else R.string.backup_password_message))
                 if (missingRequirements != null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     PasswordRequirementsList(missingRequirements)
@@ -127,7 +134,7 @@ fun ImportExportScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            // Opening a backup takes a moment: its key is slow to make on purpose.
+            // Opening a password-protected export takes a moment: its key is slow to make on purpose.
             if (state.isImporting) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
@@ -152,6 +159,14 @@ fun ImportExportScreen(
                         icon = Icons.Outlined.Download,
                         value = stringResource(R.string.settings_import_summary),
                         onClick = viewModel::onImportClick,
+                    )
+                }
+                GroupCard {
+                    SettingsItem(
+                        title = stringResource(R.string.bitwarden_import),
+                        icon = Icons.Outlined.Shield,
+                        value = stringResource(R.string.bitwarden_import_summary),
+                        onClick = viewModel::onBitwardenImportClick,
                     )
                 }
             }
