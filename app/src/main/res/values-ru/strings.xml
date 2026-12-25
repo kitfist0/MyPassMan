@@ -149,6 +149,9 @@
 
     <string name="settings_export">Экспорт базы данных</string>
     <string name="settings_import">Импорт базы данных</string>
+    <string name="settings_import_export">Импорт и экспорт</string>
+    <string name="settings_export_summary">В зашифрованный файл резервной копии MyPassMan</string>
+    <string name="settings_import_summary">Из файла резервной копии MyPassMan</string>
     <string name="backup_password_title">Пароль резервной копии</string>
     <string name="backup_password_message">Введите пароль для шифрования/расшифровки резервной копии. Он понадобится для восстановления данных.</string>
     <string name="password_requirement_min_length">Не менее 8 символов</string>

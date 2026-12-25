@@ -16,13 +16,12 @@ import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.ImportExport
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -51,6 +50,7 @@ fun SettingsScreen(
     onManageTags: () -> Unit,
     onSetupNewPin: () -> Unit,
     onOpenSyncSettings: () -> Unit,
+    onOpenImportExport: () -> Unit,
     onOpenAbout: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -63,29 +63,6 @@ fun SettingsScreen(
 
     // Autofill is switched in the system's settings, which the row opens: back from there, ask again.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshAutofillStatus() }
-
-    val createDocumentLauncher =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.CreateDocument("application/octet-stream"),
-        ) { uri -> uri?.let(viewModel::executeExport) }
-
-    val openDocumentLauncher =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.OpenDocument(),
-        ) { uri -> uri?.let(viewModel::onImportFileSelected) }
-
-    LaunchedEffect(viewModel) {
-        for (event in viewModel.events) {
-            when (event) {
-                SettingsViewModel.SettingsEvent.RequestExportFile -> {
-                    createDocumentLauncher.launch("mypassman_backup.pman")
-                }
-                SettingsViewModel.SettingsEvent.RequestImportFile -> {
-                    openDocumentLauncher.launch(arrayOf("application/octet-stream", "*/*"))
-                }
-            }
-        }
-    }
 
     val sortOrderLabel =
         when (state.sortOrder) {
@@ -245,63 +222,6 @@ fun SettingsScreen(
         }
     }
 
-    if (state.showBackupPasswordDialog) {
-        var password by remember { mutableStateOf("") }
-        var passwordVisible by remember { mutableStateOf(false) }
-        val check = remember(password, state.backupMode) { viewModel.checkBackupPassword(password) }
-        val missingRequirements = check.missingRequirements
-
-        SettingsDialog(
-            title = stringResource(R.string.backup_password_title),
-            onDismissRequest = { viewModel.dismissBackupPasswordDialog() },
-            actions = {
-                TextButton(onClick = { viewModel.dismissBackupPasswordDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-                TextButton(
-                    enabled = check.isAcceptable,
-                    onClick = { viewModel.onBackupPasswordEntered(password) },
-                ) {
-                    Text(stringResource(R.string.yes))
-                }
-            },
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                Text(stringResource(R.string.backup_password_message))
-                if (missingRequirements != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    PasswordRequirementsList(missingRequirements)
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.label_secret)) },
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                    trailingIcon = {
-                        val image = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
-                        val description =
-                            if (passwordVisible) {
-                                stringResource(
-                                    R.string.hide_secret,
-                                )
-                            } else {
-                                stringResource(R.string.show_secret)
-                            }
-
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(imageVector = image, contentDescription = description)
-                        }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = password.isNotEmpty() && !missingRequirements.isNullOrEmpty(),
-                )
-            }
-        }
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -383,7 +303,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         syncCard()
                         Spacer(modifier = Modifier.height(16.dp))
-                        BackupSettingsCard(viewModel = viewModel)
+                        ImportExportSettingsCard(onOpenImportExport = onOpenImportExport)
                         Spacer(modifier = Modifier.height(16.dp))
                         AboutSettingsCard(onOpenAbout = onOpenAbout)
                     }
@@ -394,7 +314,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 generalAndThemeCards()
                 Spacer(modifier = Modifier.height(16.dp))
-                BackupSettingsCard(viewModel = viewModel)
+                ImportExportSettingsCard(onOpenImportExport = onOpenImportExport)
                 Spacer(modifier = Modifier.height(16.dp))
                 AboutSettingsCard(onOpenAbout = onOpenAbout)
             }
@@ -547,18 +467,12 @@ private fun ThemeItem(
 }
 
 @Composable
-private fun BackupSettingsCard(viewModel: SettingsViewModel) {
+private fun ImportExportSettingsCard(onOpenImportExport: () -> Unit) {
     GroupCard {
         SettingsItem(
-            title = stringResource(R.string.settings_export),
-            icon = Icons.Outlined.Upload,
-            onClick = { viewModel.onExportClick() },
-        )
-        HorizontalDivider()
-        SettingsItem(
-            title = stringResource(R.string.settings_import),
-            icon = Icons.Outlined.Download,
-            onClick = { viewModel.onImportClick() },
+            title = stringResource(R.string.settings_import_export),
+            icon = Icons.Outlined.ImportExport,
+            onClick = onOpenImportExport,
         )
     }
 }

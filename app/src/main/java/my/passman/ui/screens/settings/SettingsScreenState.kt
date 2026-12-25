@@ -18,16 +18,9 @@ data class SettingsScreenState(
     val showSortDialog: Boolean = false,
     val showThemeDialog: Boolean = false,
     val showAutoLockDialog: Boolean = false,
-    val showBackupPasswordDialog: Boolean = false,
     val showDisablePinDialog: Boolean = false,
-    val backupMode: BackupMode? = null,
     val syncProvider: SyncProvider = SyncProvider.NONE,
     val syncAccountEmail: String? = null,
     val lastSyncedAt: Long? = null,
     val syncProblem: SyncProblem? = null,
 )
-
-enum class BackupMode {
-    EXPORT,
-    IMPORT,
-}

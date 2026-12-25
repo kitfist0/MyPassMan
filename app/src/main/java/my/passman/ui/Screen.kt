@@ -18,6 +18,8 @@ sealed class Screen {
 
     data object SyncSettings : Screen()
 
+    data object ImportExport : Screen()
+
     data object About : Screen()
 
     data object Tags : Screen()

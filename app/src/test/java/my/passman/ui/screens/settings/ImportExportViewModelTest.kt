@@ -1,0 +1,273 @@
+package my.passman.ui.screens.settings
+
+import android.net.Uri
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import my.passman.R
+import my.passman.data.BackupManager
+import my.passman.data.NewerBackupFormatException
+import my.passman.data.PickedFiles
+import my.passman.ui.AppEvent
+import my.passman.ui.AppEventBus
+import my.passman.ui.screens.settings.ImportExportViewModel.ImportExportEvent
+import my.passman.ui.textOf
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import java.io.IOException
+import javax.crypto.AEADBadTagException
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ImportExportViewModelTest {
+    private val backupManager = mockk<BackupManager>(relaxUnitFun = true)
+    private val pickedFiles = mockk<PickedFiles>(relaxUnitFun = true)
+    private val pickedFile = mockk<Uri>()
+    private val eventBus = AppEventBus()
+
+    @BeforeEach
+    fun setUp() {
+        Dispatchers.setMain(StandardTestDispatcher())
+    }
+
+    @AfterEach
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Suppress("UnusedReceiverParameter")
+    private fun TestScope.viewModel() = ImportExportViewModel(backupManager, pickedFiles, eventBus)
+
+    private val ImportExportViewModel.state get() = uiState.value
+
+    private fun <T> ReceiveChannel<T>.drain(): List<T> = generateSequence { tryReceive().getOrNull() }.toList()
+
+    private fun toasts() = eventBus.events.drain().map { (it as AppEvent.ShowToast).text }
+
+    private fun toast(
+        resId: Int,
+        vararg args: Any,
+    ) = listOf(textOf(resId, *args))
+
+    @Nested
+    inner class Backup {
+        @Test
+        fun export_asksPasswordThenFileThenWrites() =
+            runTest {
+                val vm = viewModel()
+
+                val passed = mutableListOf<CharArray>()
+                // The ViewModel zeroes the password array after use, and mockk keeps a reference
+                // to it, so `coVerify(..., "backup-2026".toCharArray())` would see '\u0000's. Record a
+                // copy at call time instead.
+                val seen = mutableListOf<String>()
+                coEvery { backupManager.exportDatabase(capture(passed)) } answers {
+                    seen += String(firstArg<CharArray>())
+                    BACKUP
+                }
+                vm.onExportClick()
+                advanceUntilIdle()
+                assertTrue(vm.state.passwordDialog != null)
+                assertEquals(FilePassword.EXPORT, vm.state.passwordDialog)
+
+                vm.onPasswordEntered("backup-2026")
+                advanceUntilIdle()
+                assertNull(vm.state.passwordDialog)
+                assertEquals(listOf(ImportExportEvent.RequestExportFile), vm.events.drain())
+
+                vm.executeExport(pickedFile)
+                advanceUntilIdle()
+
+                coVerify { pickedFiles.write(pickedFile, BACKUP) }
+                assertEquals(listOf("backup-2026"), seen)
+                assertTrue(passed.single().all { it == '\u0000' })
+                assertEquals(toast(R.string.export_success), toasts())
+            }
+
+        @Test
+        fun export_unwritableFile_showsErrorAndForgetsPassword() =
+            runTest {
+                // The ViewModel zeroes the password array after use, and mockk keeps a reference
+                // to it, so `coVerify(..., "backup-2026".toCharArray())` would see '\u0000's. Record a
+                // copy at call time instead.
+                val seen = mutableListOf<String>()
+                coEvery { backupManager.exportDatabase(any()) } answers {
+                    seen += String(firstArg<CharArray>())
+                    BACKUP
+                }
+                coEvery { pickedFiles.write(pickedFile, any()) } throws IOException("disk full")
+                val vm = viewModel()
+                vm.onExportClick()
+                vm.onPasswordEntered("backup-2026")
+                advanceUntilIdle()
+
+                vm.executeExport(pickedFile)
+                advanceUntilIdle()
+                assertEquals(toast(R.string.export_error, "disk full"), toasts())
+
+                vm.executeExport(pickedFile)
+                advanceUntilIdle()
+                assertEquals(listOf("backup-2026", ""), seen)
+            }
+
+        @Test
+        fun export_weakPassword_isRefused_andTheDialogStays() =
+            runTest {
+                val vm = viewModel()
+                vm.onExportClick()
+                advanceUntilIdle()
+                assertFalse(vm.checkPassword("pw").isAcceptable)
+
+                vm.onPasswordEntered("pw")
+                advanceUntilIdle()
+
+                assertTrue(vm.state.passwordDialog != null)
+                assertEquals(FilePassword.EXPORT, vm.state.passwordDialog)
+                assertTrue(vm.events.drain().isEmpty())
+            }
+
+        @Test
+        fun import_takesThePasswordTheBackupWasMadeWith_whateverTheRules() =
+            runTest {
+                val vm = viewModel()
+                vm.onImportClick()
+                advanceUntilIdle()
+
+                val check = vm.checkPassword("pw")
+
+                assertTrue(check.isAcceptable)
+                assertNull(check.missingRequirements)
+            }
+
+        @Test
+        fun dismissPasswordDialog_resetsMode() =
+            runTest {
+                val vm = viewModel()
+                vm.onExportClick()
+
+                vm.dismissPasswordDialog()
+                advanceUntilIdle()
+
+                assertNull(vm.state.passwordDialog)
+            }
+
+        @Test
+        fun passwordWithoutMode_doesNothing() =
+            runTest {
+                val vm = viewModel()
+
+                vm.onPasswordEntered("pw")
+                advanceUntilIdle()
+
+                assertTrue(vm.events.drain().isEmpty())
+                coVerify(exactly = 0) { backupManager.importDatabase(any<ByteArray>(), any()) }
+            }
+
+        @Test
+        fun onImportClick_requestsFile() =
+            runTest {
+                val vm = viewModel()
+
+                vm.onImportClick()
+                advanceUntilIdle()
+
+                assertEquals(listOf(ImportExportEvent.RequestImportFile), vm.events.drain())
+            }
+
+        private fun TestScope.importWithPassword(vm: ImportExportViewModel) {
+            coEvery { pickedFiles.read(pickedFile) } returns byteArrayOf(1, 2, 3)
+            vm.onImportFileSelected(pickedFile)
+            advanceUntilIdle()
+            assertTrue(vm.state.passwordDialog != null)
+            assertEquals(FilePassword.IMPORT, vm.state.passwordDialog)
+
+            vm.onPasswordEntered("pw")
+            advanceUntilIdle()
+        }
+
+        @Test
+        fun import_readsFileAsksPasswordAndRestores() =
+            runTest {
+                val passed = mutableListOf<CharArray>()
+                // The ViewModel zeroes the password array after use, and mockk keeps a reference
+                // to it, so `coVerify(..., "pw".toCharArray())` would see '\u0000's. Record a
+                // copy at call time instead.
+                val seen = mutableListOf<String>()
+                coEvery { backupManager.importDatabase(any<ByteArray>(), capture(passed)) } answers {
+                    seen += String(secondArg<CharArray>())
+                }
+                val vm = viewModel()
+
+                importWithPassword(vm)
+
+                coVerify { backupManager.importDatabase(byteArrayOf(1, 2, 3), any()) }
+                assertEquals(listOf("pw"), seen)
+                assertTrue(passed.single().all { it == '\u0000' })
+                assertEquals(toast(R.string.import_success), toasts())
+            }
+
+        @Test
+        fun import_wrongPassword_showsDedicatedError() =
+            runTest {
+                coEvery { backupManager.importDatabase(any<ByteArray>(), any()) } throws AEADBadTagException()
+                val vm = viewModel()
+
+                importWithPassword(vm)
+
+                assertEquals(toast(R.string.import_error_wrong_password), toasts())
+            }
+
+        @Test
+        fun import_backupFromNewerApp_asksToUpdate() =
+            runTest {
+                coEvery { backupManager.importDatabase(any<ByteArray>(), any()) } throws NewerBackupFormatException(2)
+                val vm = viewModel()
+
+                importWithPassword(vm)
+
+                assertEquals(toast(R.string.import_error_newer_app), toasts())
+            }
+
+        @Test
+        fun import_otherFailure_showsMessage() =
+            runTest {
+                coEvery { backupManager.importDatabase(any<ByteArray>(), any()) } throws IllegalArgumentException("not a backup")
+                val vm = viewModel()
+
+                importWithPassword(vm)
+
+                assertEquals(toast(R.string.import_error, "not a backup"), toasts())
+            }
+
+        @Test
+        fun import_unreadableFile_showsErrorWithoutPasswordDialog() =
+            runTest {
+                coEvery { pickedFiles.read(pickedFile) } throws IOException("permission denied")
+                val vm = viewModel()
+
+                vm.onImportFileSelected(pickedFile)
+                advanceUntilIdle()
+
+                assertNull(vm.state.passwordDialog)
+                assertEquals(toast(R.string.read_file_error, "permission denied"), toasts())
+            }
+    }
+
+    private companion object {
+        val BACKUP = byteArrayOf(7, 8, 9)
+    }
+}

@@ -152,6 +152,9 @@
 
     <string name="settings_export">Export Database</string>
     <string name="settings_import">Import Database</string>
+    <string name="settings_import_export">Import and Export</string>
+    <string name="settings_export_summary">To an encrypted MyPassMan backup file</string>
+    <string name="settings_import_summary">From a MyPassMan backup file</string>
     <string name="backup_password_title">Backup Password</string>
     <string name="backup_password_message">Enter a password to encrypt/decrypt your backup. You will need this password to restore data.</string>
     <string name="password_requirement_min_length">At least 8 characters</string>
