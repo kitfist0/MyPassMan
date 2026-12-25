@@ -237,6 +237,34 @@ class BackupManagerTest {
             }
     }
 
+    @Nested
+    inner class AddMissing {
+        private val unused = Tag(uuid = "unused-uuid", name = "unused")
+
+        @Test
+        fun addsOnlyRecordsTheVaultLacks_andCountsThem() =
+            runTest {
+                coEvery { tagDao.getTagsList() } returns emptyList()
+                coEvery { recordDao.getRecordByUuid("bank") } returns record(id = 5, uuid = "bank", modified = 1L)
+                val fresh = record(id = 0, uuid = "shop", modified = 1L, tagUuid = WORK)
+
+                val added =
+                    backupManager.addMissing(
+                        BackupManager.BackupPayload(
+                            records = listOf(record(id = 0, uuid = "bank", modified = 9L), fresh),
+                            tags = listOf(Tag(uuid = WORK, name = "work"), unused),
+                        ),
+                    )
+
+                assertEquals(1, added)
+                coVerify(exactly = 1) { recordDao.upsertRecord(fresh) }
+                // An existing record stays as it is, newer copy or not, and a tag no new record has is not added.
+                coVerify(exactly = 1) { recordDao.upsertRecord(any()) }
+                coVerify(exactly = 1) { tagDao.insertTag(Tag(uuid = WORK, name = "work")) }
+                coVerify(exactly = 1) { changeTracker.recordChange(any<suspend () -> Any?>()) }
+            }
+    }
+
     private companion object {
         const val PASSWORD = "correct horse"
         const val NEW_TAG_ID = 42L

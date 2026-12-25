@@ -90,21 +90,46 @@ class BackupManager @Inject constructor(
      * the local uuids of their tags.
      */
     private suspend fun mergeIntoVault(payload: BackupPayload) {
-        val localTags = tagDao.getTagsList().toMutableList()
-        val localTagUuids =
-            payload.tags.associate { tag ->
-                val local =
-                    localTags.find { it.uuid == tag.uuid }
-                        ?: localTags.find { it.hasName(tag.name) }
-                        ?: tag.copy(id = tagDao.insertTag(tag.copy(id = 0))).also(localTags::add)
-                tag.uuid to local.uuid
-            }
+        val localTagUuids = mergeTags(payload.tags)
         payload.records.forEach { record ->
             val existing = recordDao.getRecordByUuid(record.uuid)
             if (existing != null && record.modified <= existing.modified) return@forEach
             recordDao.upsertRecord(
                 record.copy(id = existing?.id ?: 0, tagUuid = record.tagUuid?.let(localTagUuids::get)),
             )
+        }
+    }
+
+    /**
+     * Adds the records of [payload] the vault does not have yet, by [Record.uuid], leaving those it
+     * has as they are, however old: for imports whose uuids only stand for the record's content, and
+     * whose times say nothing about edits made since. Returns how many records were added.
+     */
+    suspend fun addMissing(payload: BackupPayload): Int {
+        var added = 0
+        changeTracker.recordChange {
+            val missing = payload.records.filter { recordDao.getRecordByUuid(it.uuid) == null }
+            val localTagUuids = mergeTags(payload.tags.filter { tag -> missing.any { it.tagUuid == tag.uuid } })
+            missing.forEach { record ->
+                recordDao.upsertRecord(record.copy(id = 0, tagUuid = record.tagUuid?.let(localTagUuids::get)))
+            }
+            added = missing.size
+        }
+        return added
+    }
+
+    /**
+     * Finds or adds a local tag for each of [tags], by uuid then by name, and returns the local uuid
+     * each one's uuid stands for.
+     */
+    private suspend fun mergeTags(tags: List<Tag>): Map<String, String> {
+        val localTags = tagDao.getTagsList().toMutableList()
+        return tags.associate { tag ->
+            val local =
+                localTags.find { it.uuid == tag.uuid }
+                    ?: localTags.find { it.hasName(tag.name) }
+                    ?: tag.copy(id = tagDao.insertTag(tag.copy(id = 0))).also(localTags::add)
+            tag.uuid to local.uuid
         }
     }
 
