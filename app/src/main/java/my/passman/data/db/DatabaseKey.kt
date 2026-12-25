@@ -2,6 +2,7 @@ package my.passman.data.db
 
 import android.content.Context
 import android.util.AtomicFile
+import my.passman.data.crypto.DeviceBoundCipher
 import java.io.File
 import java.security.SecureRandom
 

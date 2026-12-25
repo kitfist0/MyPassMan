@@ -1,6 +1,5 @@
-package my.passman.data.settings
+package my.passman.data.crypto
 
-import my.passman.util.Argon2id
 import org.bouncycastle.util.encoders.Base64
 import java.security.MessageDigest
 import java.security.SecureRandom

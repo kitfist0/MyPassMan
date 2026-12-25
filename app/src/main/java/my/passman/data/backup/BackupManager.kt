@@ -14,7 +14,7 @@ import my.passman.data.record.Record
 import my.passman.data.record.RecordDao
 import my.passman.data.tag.Tag
 import my.passman.data.tag.TagDao
-import my.passman.util.CryptoUtils
+import my.passman.data.crypto.CryptoUtils
 import javax.inject.Inject
 import javax.inject.Singleton
 

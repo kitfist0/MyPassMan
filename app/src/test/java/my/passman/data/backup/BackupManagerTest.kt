@@ -11,7 +11,7 @@ import my.passman.data.record.RecordDao
 import my.passman.data.tag.Tag
 import my.passman.data.tag.TagColor
 import my.passman.data.tag.TagDao
-import my.passman.util.CryptoUtils
+import my.passman.data.crypto.CryptoUtils
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach

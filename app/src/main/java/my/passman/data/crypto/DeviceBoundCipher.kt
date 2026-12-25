@@ -1,4 +1,4 @@
-package my.passman.data.db
+package my.passman.data.crypto
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -12,7 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Wraps small secrets (e.g. the Drive sync passphrase) with a non-exportable
  * Android Keystore AES key so they can be persisted at rest on this device
- * without prompting the user again. Unlike [my.passman.util.CryptoUtils], the
+ * without prompting the user again. Unlike [CryptoUtils], the
  * resulting ciphertext cannot be decrypted on another device or after the key
  * is lost (e.g. app data cleared) — it is not meant to be portable.
  *

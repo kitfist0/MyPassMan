@@ -1,6 +1,6 @@
 package my.passman.data.bitwarden
 
-import my.passman.util.Argon2id
+import my.passman.data.crypto.Argon2id
 import org.bouncycastle.crypto.PBEParametersGenerator
 import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.generators.PKCS5S2ParametersGenerator

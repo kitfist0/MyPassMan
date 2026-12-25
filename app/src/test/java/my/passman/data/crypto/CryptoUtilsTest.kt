@@ -1,4 +1,4 @@
-package my.passman.util
+package my.passman.data.crypto
 
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse

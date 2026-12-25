@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import my.passman.data.db.DeviceBoundCipher
+import my.passman.data.crypto.DeviceBoundCipher
+import my.passman.data.crypto.PinHasher
 import my.passman.sync.SyncProblem
 import my.passman.sync.SyncProvider
 import javax.inject.Inject

@@ -1,4 +1,4 @@
-package my.passman.util
+package my.passman.data.crypto
 
 import java.nio.ByteBuffer
 import java.security.SecureRandom
