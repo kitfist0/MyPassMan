@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import my.passman.data.record.RecordRepository
 import my.passman.data.settings.AppTheme
 import my.passman.data.settings.AutoLockTimeout
-import my.passman.data.record.RecordRepository
 import my.passman.data.settings.SettingsRepository
 import my.passman.data.settings.SortOrder
 import my.passman.sync.SyncProblem

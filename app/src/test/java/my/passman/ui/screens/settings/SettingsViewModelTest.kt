@@ -15,9 +15,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import my.passman.data.record.RecordRepository
 import my.passman.data.settings.AppTheme
 import my.passman.data.settings.AutoLockTimeout
-import my.passman.data.record.RecordRepository
 import my.passman.data.settings.SettingsRepository
 import my.passman.data.settings.SortOrder
 import my.passman.sync.SyncProblem

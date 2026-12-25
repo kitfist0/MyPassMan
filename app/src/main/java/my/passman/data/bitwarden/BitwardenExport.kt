@@ -7,8 +7,8 @@ import my.passman.data.backup.BackupManager.BackupPayload
 import my.passman.data.record.Record
 import my.passman.data.record.RecordField
 import my.passman.data.record.RecordType
-import my.passman.data.tag.Tag
 import my.passman.data.record.normalize
+import my.passman.data.tag.Tag
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -191,8 +191,18 @@ private fun BitwardenItem.toRecord(
 }
 
 private fun BitwardenCard?.fields(): Map<String, String?> {
-    val month = this?.expMonth?.trim()?.toIntOrNull()?.takeIf { it in 1..12 }
-    val year = this?.expYear?.filter(Char::isDigit)?.takeIf { it.length == 2 || it.length == 4 }?.takeLast(2)
+    val month =
+        this
+            ?.expMonth
+            ?.trim()
+            ?.toIntOrNull()
+            ?.takeIf { it in 1..12 }
+    val year =
+        this
+            ?.expYear
+            ?.filter(Char::isDigit)
+            ?.takeIf { it.length == 2 || it.length == 4 }
+            ?.takeLast(2)
     return mapOf(
         RecordField.CARDHOLDER to this?.cardholderName,
         RecordField.NUMBER to this?.number,
@@ -211,7 +221,10 @@ private fun BitwardenIdentity?.fields(extras: MutableList<Pair<String, String?>>
     extras += "Username" to this?.username
     val cityLine = listOf(this?.postalCode, this?.city, this?.state).filterNot { it.isNullOrBlank() }.joinToString(" ")
     return mapOf(
-        RecordField.FULL_NAME to listOf(this?.firstName, this?.middleName, this?.lastName).filterNot { it.isNullOrBlank() }.joinToString(" "),
+        RecordField.FULL_NAME to
+            listOf(this?.firstName, this?.middleName, this?.lastName)
+                .filterNot { it.isNullOrBlank() }
+                .joinToString(" "),
         RecordField.NUMBER to numbers.firstOrNull()?.second,
         RecordField.EMAIL to this?.email,
         RecordField.PHONE to this?.phone,

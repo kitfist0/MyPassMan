@@ -9,12 +9,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import my.passman.sync.VaultChangeTracker
+import my.passman.data.crypto.CryptoUtils
 import my.passman.data.record.Record
 import my.passman.data.record.RecordDao
 import my.passman.data.tag.Tag
 import my.passman.data.tag.TagDao
-import my.passman.data.crypto.CryptoUtils
+import my.passman.sync.VaultChangeTracker
 import javax.inject.Inject
 import javax.inject.Singleton
 

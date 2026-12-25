@@ -1,6 +1,5 @@
 package my.passman.sync
 
-
 /** A backup file in a cloud, as far as sync needs to know it. */
 interface RemoteBackup {
     /** When the vault the file holds last changed, stamped by the device that uploaded it. */

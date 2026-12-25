@@ -5,9 +5,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import my.passman.data.db.AppDatabase
-import my.passman.sync.VaultChangeTracker
 import my.passman.data.record.Record
 import my.passman.data.tag.Tag
+import my.passman.sync.VaultChangeTracker
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before

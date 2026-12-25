@@ -1,10 +1,10 @@
 package my.passman.sync.google
 
-import my.passman.sync.SyncProvider
 import my.passman.sync.BackupStore
 import my.passman.sync.CloudAccess
 import my.passman.sync.CloudBackend
 import my.passman.sync.CloudSync
+import my.passman.sync.SyncProvider
 import my.passman.sync.SyncResult
 import javax.inject.Inject
 

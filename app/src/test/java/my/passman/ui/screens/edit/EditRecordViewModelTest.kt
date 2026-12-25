@@ -20,11 +20,11 @@ import my.passman.data.record.Record
 import my.passman.data.record.RecordField
 import my.passman.data.record.RecordRepository
 import my.passman.data.record.RecordType
-import my.passman.data.tag.Tag
-import my.passman.data.tag.TagRepository
 import my.passman.data.record.login
 import my.passman.data.record.secret
 import my.passman.data.record.website
+import my.passman.data.tag.Tag
+import my.passman.data.tag.TagRepository
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import org.junit.jupiter.api.AfterEach

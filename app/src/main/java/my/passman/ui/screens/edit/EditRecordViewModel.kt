@@ -15,9 +15,9 @@ import kotlinx.coroutines.launch
 import my.passman.data.record.Record
 import my.passman.data.record.RecordRepository
 import my.passman.data.record.RecordType
-import my.passman.data.tag.TagRepository
 import my.passman.data.record.isComplete
 import my.passman.data.record.normalize
+import my.passman.data.tag.TagRepository
 import my.passman.ui.AppEventBus
 import my.passman.ui.reportVaultError
 import my.passman.ui.valuesOrReport

@@ -64,13 +64,14 @@ fun ImportExportScreen(
     }
 
     state.passwordDialog?.let { purpose ->
+        val isBitwarden = purpose == FilePassword.BITWARDEN
         var password by remember { mutableStateOf("") }
         var passwordVisible by remember { mutableStateOf(false) }
         val check = remember(password, purpose) { viewModel.checkPassword(password) }
         val missingRequirements = check.missingRequirements
 
         SettingsDialog(
-            title = stringResource(if (purpose == FilePassword.BITWARDEN) R.string.bitwarden_password_title else R.string.backup_password_title),
+            title = stringResource(if (isBitwarden) R.string.bitwarden_password_title else R.string.backup_password_title),
             onDismissRequest = { viewModel.dismissPasswordDialog() },
             actions = {
                 TextButton(onClick = { viewModel.dismissPasswordDialog() }) {
@@ -85,7 +86,7 @@ fun ImportExportScreen(
             },
         ) {
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                Text(stringResource(if (purpose == FilePassword.BITWARDEN) R.string.bitwarden_password_message else R.string.backup_password_message))
+                Text(stringResource(if (isBitwarden) R.string.bitwarden_password_message else R.string.backup_password_message))
                 if (missingRequirements != null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     PasswordRequirementsList(missingRequirements)
@@ -119,7 +120,6 @@ fun ImportExportScreen(
             }
         }
     }
-
 
     Scaffold(
         topBar = {

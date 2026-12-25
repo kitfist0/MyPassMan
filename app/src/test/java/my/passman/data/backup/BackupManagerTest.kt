@@ -5,13 +5,13 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import my.passman.sync.VaultChangeTracker
+import my.passman.data.crypto.CryptoUtils
 import my.passman.data.record.Record
 import my.passman.data.record.RecordDao
 import my.passman.data.tag.Tag
 import my.passman.data.tag.TagColor
 import my.passman.data.tag.TagDao
-import my.passman.data.crypto.CryptoUtils
+import my.passman.sync.VaultChangeTracker
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
