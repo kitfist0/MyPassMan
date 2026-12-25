@@ -1,0 +1,134 @@
+{
+  "encrypted": false,
+  "folders": [
+    {
+      "id": "3c5f0a52-1b7e-4c4e-9d55-0f1d3c2a9b10",
+      "name": "Banki PL"
+    },
+    {
+      "id": "7e1d2c3b-4a59-4f6e-8d7c-6b5a4f3e2d1c",
+      "name": "Work/Projects"
+    }
+  ],
+  "items": [
+    {
+      "id": "11111111-2222-4333-8444-555555555555",
+      "folderId": "7e1d2c3b-4a59-4f6e-8d7c-6b5a4f3e2d1c",
+      "type": 1,
+      "name": "GitHub",
+      "notes": "personal account",
+      "favorite": false,
+      "fields": [
+        {
+          "name": "Recovery",
+          "value": "abcd-efgh",
+          "type": 1,
+          "linkedId": null
+        },
+        {
+          "name": "Username link",
+          "value": null,
+          "type": 3,
+          "linkedId": 100
+        }
+      ],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://github.com/login"
+          },
+          {
+            "match": null,
+            "uri": "https://gist.github.com"
+          }
+        ],
+        "username": "anna-dev",
+        "password": "s3cret pass ",
+        "totp": "JBSWY3DPEHPK3PXP"
+      },
+      "creationDate": "2024-03-01T10:00:00.000Z",
+      "revisionDate": "2025-06-15T08:30:45.123Z"
+    },
+    {
+      "id": "22222222-2222-4333-8444-555555555555",
+      "folderId": null,
+      "type": 2,
+      "name": "Router",
+      "notes": "admin / admin\nsecond line",
+      "secureNote": {
+        "type": 0
+      },
+      "creationDate": "2024-03-01T10:00:00.000Z",
+      "revisionDate": "2024-03-01T10:00:00.000Z"
+    },
+    {
+      "id": "33333333-2222-4333-8444-555555555555",
+      "folderId": "3c5f0a52-1b7e-4c4e-9d55-0f1d3c2a9b10",
+      "type": 3,
+      "name": "PKO BP Visa",
+      "notes": null,
+      "card": {
+        "cardholderName": "ANNA NOWAK",
+        "brand": "Visa",
+        "number": "4111 1111 1111 1111",
+        "expMonth": "5",
+        "expYear": "2028",
+        "code": "123"
+      },
+      "creationDate": "2024-03-01T10:00:00.000Z",
+      "revisionDate": "2024-03-01T10:00:00.000Z"
+    },
+    {
+      "id": "44444444-2222-4333-8444-555555555555",
+      "folderId": null,
+      "type": 4,
+      "name": "Passport",
+      "notes": "renew in 2030",
+      "identity": {
+        "title": "Ms",
+        "firstName": "Anna",
+        "middleName": null,
+        "lastName": "Nowak",
+        "address1": "ul. Marszałkowska 1",
+        "address2": null,
+        "address3": null,
+        "city": "Warszawa",
+        "state": null,
+        "postalCode": "00-001",
+        "country": "Poland",
+        "company": "Acme",
+        "email": "anna@example.com",
+        "phone": "+48 600 000 000",
+        "ssn": null,
+        "username": null,
+        "passportNumber": "EA1234567",
+        "licenseNumber": "DL-998"
+      },
+      "creationDate": "2024-03-01T10:00:00.000Z",
+      "revisionDate": "2024-03-01T10:00:00.000Z"
+    },
+    {
+      "id": "55555555-2222-4333-8444-555555555555",
+      "folderId": null,
+      "type": 5,
+      "name": "Server key",
+      "notes": null,
+      "sshKey": {
+        "privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----",
+        "publicKey": "ssh-ed25519 AAAA anna@laptop",
+        "keyFingerprint": "SHA256:abc"
+      },
+      "creationDate": "2024-03-01T10:00:00.000Z",
+      "revisionDate": "2024-03-01T10:00:00.000Z"
+    },
+    {
+      "id": "66666666-2222-4333-8444-555555555555",
+      "folderId": null,
+      "type": 9,
+      "name": "Some future type",
+      "creationDate": "2024-03-01T10:00:00.000Z",
+      "revisionDate": "2024-03-01T10:00:00.000Z"
+    }
+  ]
+}
