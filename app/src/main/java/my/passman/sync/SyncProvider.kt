@@ -1,4 +1,4 @@
-package my.passman.data.settings
+package my.passman.sync
 
 enum class SyncProvider {
     NONE,

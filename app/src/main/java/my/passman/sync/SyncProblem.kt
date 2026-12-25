@@ -1,4 +1,4 @@
-package my.passman.data.settings
+package my.passman.sync
 
 /** Why sync keeps failing until the user steps in. Transient errors (network etc.) are not tracked. */
 enum class SyncProblem {

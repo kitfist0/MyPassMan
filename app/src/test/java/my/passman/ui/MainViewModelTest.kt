@@ -21,7 +21,7 @@ import kotlinx.coroutines.test.setMain
 import my.passman.data.settings.AppTheme
 import my.passman.data.settings.AutoLockTimeout
 import my.passman.data.settings.SettingsRepository
-import my.passman.data.settings.SyncProvider
+import my.passman.sync.SyncProvider
 import my.passman.sync.SyncResult
 import my.passman.sync.SyncScheduler
 import my.passman.sync.google.GoogleSyncManager

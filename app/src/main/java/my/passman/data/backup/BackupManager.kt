@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import my.passman.data.db.VaultChangeTracker
+import my.passman.sync.VaultChangeTracker
 import my.passman.data.record.Record
 import my.passman.data.record.RecordDao
 import my.passman.data.tag.Tag

@@ -1,6 +1,6 @@
 package my.passman.sync.google
 
-import my.passman.data.settings.SyncProvider
+import my.passman.sync.SyncProvider
 import my.passman.sync.BackupStore
 import my.passman.sync.CloudAccess
 import my.passman.sync.CloudBackend

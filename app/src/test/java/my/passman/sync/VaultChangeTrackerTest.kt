@@ -1,4 +1,4 @@
-package my.passman.data.db
+package my.passman.sync
 
 import androidx.room.withTransaction
 import io.mockk.coEvery
@@ -6,6 +6,9 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.test.runTest
+import my.passman.data.db.AppDatabase
+import my.passman.data.db.VaultState
+import my.passman.data.db.VaultStateDao
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

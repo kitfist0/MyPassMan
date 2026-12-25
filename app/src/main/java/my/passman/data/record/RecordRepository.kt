@@ -2,7 +2,7 @@ package my.passman.data.record
 
 import kotlinx.coroutines.flow.Flow
 import my.passman.data.asResult
-import my.passman.data.db.VaultChangeTracker
+import my.passman.sync.VaultChangeTracker
 import my.passman.data.resultOf
 import my.passman.data.tag.TagDao
 import javax.inject.Inject

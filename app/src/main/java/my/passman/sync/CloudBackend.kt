@@ -1,6 +1,5 @@
 package my.passman.sync
 
-import my.passman.data.settings.SyncProvider
 
 /** A backup file in a cloud, as far as sync needs to know it. */
 interface RemoteBackup {

@@ -1,7 +1,10 @@
-package my.passman.data.db
+package my.passman.sync
 
 import androidx.room.withTransaction
 import my.passman.data.backup.BackupManager
+import my.passman.data.db.AppDatabase
+import my.passman.data.db.VaultState
+import my.passman.data.db.VaultStateDao
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock

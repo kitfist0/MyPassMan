@@ -5,7 +5,7 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import my.passman.data.db.VaultChangeTracker
+import my.passman.sync.VaultChangeTracker
 import my.passman.data.record.Record
 import my.passman.data.record.RecordDao
 import my.passman.data.tag.Tag

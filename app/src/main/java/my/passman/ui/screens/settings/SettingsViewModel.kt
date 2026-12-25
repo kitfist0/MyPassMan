@@ -11,8 +11,8 @@ import my.passman.data.settings.AutoLockTimeout
 import my.passman.data.record.RecordRepository
 import my.passman.data.settings.SettingsRepository
 import my.passman.data.settings.SortOrder
-import my.passman.data.settings.SyncProblem
-import my.passman.data.settings.SyncProvider
+import my.passman.sync.SyncProblem
+import my.passman.sync.SyncProvider
 import my.passman.util.AutofillStatusChecker
 import my.passman.util.BiometricAvailability
 import javax.inject.Inject

@@ -12,10 +12,7 @@ import my.passman.data.backup.BackupManager
 import my.passman.data.backup.NewerBackupFormatException
 import my.passman.data.record.Record
 import my.passman.data.settings.SettingsRepository
-import my.passman.data.settings.SyncProblem
-import my.passman.data.settings.SyncProvider
 import my.passman.data.tag.Tag
-import my.passman.data.db.VaultChangeTracker
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach

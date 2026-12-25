@@ -22,8 +22,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import my.passman.R
 import my.passman.data.settings.SettingsRepository
-import my.passman.data.settings.SyncProblem
-import my.passman.data.settings.SyncProvider
+import my.passman.sync.SyncProblem
+import my.passman.sync.SyncProvider
 import my.passman.sync.SyncResult
 import my.passman.sync.SyncScheduler
 import my.passman.sync.google.GoogleDriveAuthResult
