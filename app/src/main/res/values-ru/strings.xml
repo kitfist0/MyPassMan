@@ -157,7 +157,7 @@
     <string name="bitwarden_password_title">Пароль экспорта</string>
     <string name="bitwarden_password_message">Введите пароль, которым защищён экспорт Bitwarden.</string>
     <string name="bitwarden_import_success">Импортировано записей из Bitwarden: %1$d</string>
-    <string name="bitwarden_import_success_skipped">Импортировано записей из Bitwarden: %1$d. Пропущено элементов неподдерживаемых типов: %2$d</string>
+    <string name="bitwarden_import_success_skipped">Импортировано записей из Bitwarden: %1$d, пропущено: %2$d</string>
     <string name="bitwarden_error_not_export">Этот файл не экспорт Bitwarden в формате JSON</string>
     <string name="bitwarden_error_account_restricted">Этот экспорт откроет только Bitwarden. Экспортируйте заново в JSON с паролем.</string>
     <string name="backup_password_title">Пароль резервной копии</string>
