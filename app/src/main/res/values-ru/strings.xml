@@ -150,7 +150,7 @@
     <string name="settings_export">Экспорт базы данных</string>
     <string name="settings_import">Импорт базы данных</string>
     <string name="settings_import_export">Импорт и экспорт</string>
-    <string name="settings_export_summary">В зашифрованный файл резервной копии MyPassMan</string>
+    <string name="settings_export_summary">В зашифрованный файл MyPassMan</string>
     <string name="settings_import_summary">Из файла резервной копии MyPassMan</string>
     <string name="bitwarden_import">Импорт из Bitwarden</string>
     <string name="bitwarden_import_summary">Из экспорта в JSON, с паролем или без</string>
@@ -161,7 +161,7 @@
     <string name="bitwarden_error_not_export">Этот файл не экспорт Bitwarden в формате JSON</string>
     <string name="bitwarden_error_account_restricted">Этот экспорт откроет только Bitwarden. Экспортируйте заново в JSON с паролем.</string>
     <string name="csv_import">Импорт из CSV-файла</string>
-    <string name="csv_import_summary">Из Google Менеджера паролей, браузера, LastPass, KeePassXC и других</string>
+    <string name="csv_import_summary">Из Google, браузера, LastPass и других</string>
     <string name="csv_imported_title">Импорт из CSV</string>
     <string name="csv_imported_counts">Добавлено записей: %1$d. Уже были в приложении: %2$d.</string>
     <string name="csv_imported_skipped">Пропущено строк неподдерживаемых типов: %1$d.</string>

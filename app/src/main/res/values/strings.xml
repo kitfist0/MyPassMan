@@ -164,7 +164,7 @@
     <string name="bitwarden_error_not_export">This file is not a Bitwarden JSON export</string>
     <string name="bitwarden_error_account_restricted">Only Bitwarden can open this export. Export again as password-protected JSON.</string>
     <string name="csv_import">Import from CSV file</string>
-    <string name="csv_import_summary">From Google Password Manager, a browser, LastPass, KeePassXC and others</string>
+    <string name="csv_import_summary">From Google, a browser, LastPass and others</string>
     <string name="csv_imported_title">Imported from CSV</string>
     <string name="csv_imported_counts">Records added: %1$d. Already in the app: %2$d.</string>
     <string name="csv_imported_skipped">Rows of types the app does not have, skipped: %1$d.</string>
