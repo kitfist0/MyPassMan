@@ -2,6 +2,7 @@ package my.passman.data.backup
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,4 +34,23 @@ class PickedFiles @Inject constructor(
         val output = resolver.openOutputStream(uri, "wt") ?: throw FileNotFoundException(uri.toString())
         output.use { it.write(data) }
     }
+
+    /**
+     * Deletes the picked file, where the app it came from lets it be deleted (a download, say):
+     * false where it does not, or the file is gone.
+     */
+    suspend fun delete(uri: Uri): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                DocumentsContract.deleteDocument(resolver, uri)
+            } catch (_: FileNotFoundException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            } catch (_: UnsupportedOperationException) {
+                false
+            } catch (_: IllegalArgumentException) {
+                false
+            }
+        }
 }

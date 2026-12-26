@@ -21,6 +21,9 @@ import my.passman.data.bitwarden.AccountRestrictedBitwardenExportException
 import my.passman.data.bitwarden.BitwardenImportResult
 import my.passman.data.bitwarden.BitwardenImporter
 import my.passman.data.bitwarden.NotABitwardenExportException
+import my.passman.data.csv.CsvImportResult
+import my.passman.data.csv.CsvImporter
+import my.passman.data.csv.NotAPasswordCsvException
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.screens.settings.ImportExportViewModel.ImportExportEvent
@@ -41,6 +44,7 @@ import javax.crypto.BadPaddingException
 class ImportExportViewModelTest {
     private val backupManager = mockk<BackupManager>(relaxUnitFun = true)
     private val bitwardenImporter = mockk<BitwardenImporter>()
+    private val csvImporter = mockk<CsvImporter>()
     private val pickedFiles = mockk<PickedFiles>(relaxUnitFun = true)
     private val pickedFile = mockk<Uri>()
     private val eventBus = AppEventBus()
@@ -56,7 +60,7 @@ class ImportExportViewModelTest {
     }
 
     @Suppress("UnusedReceiverParameter")
-    private fun TestScope.viewModel() = ImportExportViewModel(backupManager, bitwardenImporter, pickedFiles, eventBus)
+    private fun TestScope.viewModel() = ImportExportViewModel(backupManager, bitwardenImporter, csvImporter, pickedFiles, eventBus)
 
     private val ImportExportViewModel.state get() = uiState.value
 
@@ -391,8 +395,97 @@ class ImportExportViewModelTest {
             }
     }
 
+    @Nested
+    inner class Csv {
+        private val result = CsvImportResult(added = 3, existing = 1, skipped = 0)
+
+        private fun TestScope.imported(): ImportExportViewModel {
+            coEvery { pickedFiles.read(pickedFile) } returns CSV
+            coEvery { csvImporter.import(CSV, any()) } returns result
+            val vm = viewModel()
+            vm.onCsvFileSelected(pickedFile)
+            advanceUntilIdle()
+            return vm
+        }
+
+        @Test
+        fun click_requestsFile() =
+            runTest {
+                val vm = viewModel()
+
+                vm.onCsvImportClick()
+                advanceUntilIdle()
+
+                assertEquals(listOf(ImportExportEvent.RequestCsvFile), vm.events.drain())
+            }
+
+        @Test
+        fun import_showsWhatCameIn_andOffersToDeleteTheFile() =
+            runTest {
+                val vm = imported()
+
+                assertEquals(result, vm.state.csvImported)
+                assertFalse(vm.state.isImporting)
+                assertTrue(toasts().isEmpty())
+            }
+
+        @Test
+        fun deleting_deletesTheImportedFile() =
+            runTest {
+                coEvery { pickedFiles.delete(pickedFile) } returns true
+                val vm = imported()
+
+                vm.onDeleteImportedCsv()
+                advanceUntilIdle()
+
+                assertNull(vm.state.csvImported)
+                coVerify(exactly = 1) { pickedFiles.delete(pickedFile) }
+                assertEquals(toast(R.string.csv_file_deleted), toasts())
+            }
+
+        @Test
+        fun fileThatCannotBeDeleted_saysSo() =
+            runTest {
+                coEvery { pickedFiles.delete(pickedFile) } returns false
+                val vm = imported()
+
+                vm.onDeleteImportedCsv()
+                advanceUntilIdle()
+
+                assertEquals(toast(R.string.csv_delete_failed), toasts())
+            }
+
+        @Test
+        fun keeping_leavesTheFile() =
+            runTest {
+                val vm = imported()
+
+                vm.dismissCsvImported()
+                vm.onDeleteImportedCsv()
+                advanceUntilIdle()
+
+                assertNull(vm.state.csvImported)
+                coVerify(exactly = 0) { pickedFiles.delete(any()) }
+            }
+
+        @Test
+        fun fileWithoutPasswords_isRefused() =
+            runTest {
+                coEvery { pickedFiles.read(pickedFile) } returns CSV
+                coEvery { csvImporter.import(CSV, any()) } throws NotAPasswordCsvException()
+                val vm = viewModel()
+
+                vm.onCsvFileSelected(pickedFile)
+                advanceUntilIdle()
+
+                assertNull(vm.state.csvImported)
+                assertEquals(toast(R.string.csv_error_not_passwords), toasts())
+            }
+    }
+
     private companion object {
         val BACKUP = byteArrayOf(7, 8, 9)
         val EXPORT = "{}".toByteArray()
+        val CSV = "name,password".toByteArray()
     }
 }

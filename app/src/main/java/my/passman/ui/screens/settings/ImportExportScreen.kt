@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,12 +54,18 @@ fun ImportExportScreen(
             ActivityResultContracts.OpenDocument(),
         ) { uri -> uri?.let(viewModel::onBitwardenFileSelected) }
 
+    val openCsvLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let(viewModel::onCsvFileSelected) }
+
     LaunchedEffect(viewModel) {
         for (event in viewModel.events) {
             when (event) {
                 ImportExportEvent.RequestExportFile -> createDocumentLauncher.launch("mypassman_backup.pman")
                 ImportExportEvent.RequestImportFile -> openBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
                 ImportExportEvent.RequestBitwardenFile -> openBitwardenLauncher.launch(arrayOf("application/json", "*/*"))
+                ImportExportEvent.RequestCsvFile -> openCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
             }
         }
     }
@@ -121,6 +128,32 @@ fun ImportExportScreen(
         }
     }
 
+    state.csvImported?.let { result ->
+        SettingsDialog(
+            title = stringResource(R.string.csv_imported_title),
+            onDismissRequest = viewModel::dismissCsvImported,
+            actions = {
+                TextButton(onClick = viewModel::dismissCsvImported) {
+                    Text(stringResource(R.string.csv_keep_file))
+                }
+                TextButton(onClick = viewModel::onDeleteImportedCsv) {
+                    Text(stringResource(R.string.csv_delete_file))
+                }
+            },
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(stringResource(R.string.csv_imported_counts, result.added, result.existing))
+                if (result.skipped > 0) {
+                    Text(stringResource(R.string.csv_imported_skipped, result.skipped))
+                }
+                Text(stringResource(R.string.csv_delete_hint))
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -167,6 +200,13 @@ fun ImportExportScreen(
                         icon = Icons.Outlined.Shield,
                         value = stringResource(R.string.bitwarden_import_summary),
                         onClick = viewModel::onBitwardenImportClick,
+                    )
+                    HorizontalDivider()
+                    SettingsItem(
+                        title = stringResource(R.string.csv_import),
+                        icon = Icons.Outlined.TableChart,
+                        value = stringResource(R.string.csv_import_summary),
+                        onClick = viewModel::onCsvImportClick,
                     )
                 }
             }

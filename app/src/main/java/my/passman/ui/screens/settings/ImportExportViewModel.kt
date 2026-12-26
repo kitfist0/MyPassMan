@@ -19,6 +19,9 @@ import my.passman.data.bitwarden.AccountRestrictedBitwardenExportException
 import my.passman.data.bitwarden.BitwardenImportResult
 import my.passman.data.bitwarden.BitwardenImporter
 import my.passman.data.bitwarden.NotABitwardenExportException
+import my.passman.data.csv.CsvImportResult
+import my.passman.data.csv.CsvImporter
+import my.passman.data.csv.NotAPasswordCsvException
 import my.passman.ui.AppEvent
 import my.passman.ui.AppEventBus
 import my.passman.ui.Text
@@ -29,12 +32,13 @@ import javax.inject.Inject
 
 /**
  * Moves records in and out of the app through files: this app's encrypted backup both ways, and
- * a Bitwarden JSON export in.
+ * other apps' exports in: Bitwarden's JSON and the CSV of most others.
  */
 @HiltViewModel
 class ImportExportViewModel @Inject constructor(
     private val backupManager: BackupManager,
     private val bitwardenImporter: BitwardenImporter,
+    private val csvImporter: CsvImporter,
     private val pickedFiles: PickedFiles,
     private val eventBus: AppEventBus,
 ) : ViewModel() {
@@ -52,12 +56,17 @@ class ImportExportViewModel @Inject constructor(
         data object RequestImportFile : ImportExportEvent()
 
         data object RequestBitwardenFile : ImportExportEvent()
+
+        data object RequestCsvFile : ImportExportEvent()
     }
 
     private var pendingPassword = charArrayOf()
 
     /** The picked file, read while its password is asked for. */
     private var pendingFile: ByteArray? = null
+
+    /** The CSV file just imported, which the user may want deleted: it holds their passwords in the clear. */
+    private var importedCsv: Uri? = null
 
     fun onExportClick() {
         _uiState.update { it.copy(passwordDialog = FilePassword.EXPORT) }
@@ -78,6 +87,44 @@ class ImportExportViewModel @Inject constructor(
                 _uiState.update { it.copy(passwordDialog = FilePassword.IMPORT) }
             }
         }
+    }
+
+    fun onCsvImportClick() {
+        viewModelScope.launch { _events.send(ImportExportEvent.RequestCsvFile) }
+    }
+
+    /** Imports the file, then offers to delete it. */
+    fun onCsvFileSelected(uri: Uri) {
+        viewModelScope.launch {
+            val data = readFile(uri) ?: return@launch
+            importing(
+                action = { csvImporter.import(data) },
+                onSuccess = { result ->
+                    importedCsv = uri
+                    _uiState.update { it.copy(csvImported = result) }
+                },
+                error = { e ->
+                    when (e) {
+                        is NotAPasswordCsvException -> textOf(R.string.csv_error_not_passwords)
+                        else -> textOf(R.string.import_error, e.message.toString())
+                    }
+                },
+            )
+        }
+    }
+
+    fun onDeleteImportedCsv() {
+        val uri = importedCsv ?: return
+        dismissCsvImported()
+        viewModelScope.launch {
+            val deleted = pickedFiles.delete(uri)
+            eventBus.send(AppEvent.ShowToast(textOf(if (deleted) R.string.csv_file_deleted else R.string.csv_delete_failed)))
+        }
+    }
+
+    fun dismissCsvImported() {
+        importedCsv = null
+        _uiState.update { it.copy(csvImported = null) }
     }
 
     /** Imports an unprotected export straight away; a password-protected one once its password is in. */
@@ -156,7 +203,7 @@ class ImportExportViewModel @Inject constructor(
     private fun importBackup(data: ByteArray) {
         importing(
             action = { backupManager.importDatabase(data, pendingPassword) },
-            success = { textOf(R.string.import_success) },
+            onSuccess = { toast(textOf(R.string.import_success)) },
             error = { e ->
                 when (e) {
                     is BadPaddingException -> textOf(R.string.import_error_wrong_password)
@@ -173,7 +220,7 @@ class ImportExportViewModel @Inject constructor(
     ) {
         importing(
             action = { bitwardenImporter.import(data, password) },
-            success = ::bitwardenSuccess,
+            onSuccess = { toast(bitwardenSuccess(it)) },
             error = ::bitwardenError,
         )
     }
@@ -181,7 +228,7 @@ class ImportExportViewModel @Inject constructor(
     /** Runs an import with the busy indicator up, wiping the password whatever happens. */
     private fun <T> importing(
         action: suspend () -> T,
-        success: (T) -> Text,
+        onSuccess: suspend (T) -> Unit,
         error: (Throwable) -> Text,
     ) {
         _uiState.update { it.copy(isImporting = true) }
@@ -195,7 +242,10 @@ class ImportExportViewModel @Inject constructor(
                     clearPendingPassword()
                     _uiState.update { it.copy(isImporting = false) }
                 }
-            eventBus.send(AppEvent.ShowToast(result.fold(onSuccess = success, onFailure = error)))
+            result.fold(
+                onSuccess = { onSuccess(it) },
+                onFailure = { toast(error(it)) },
+            )
         }
     }
 
@@ -213,6 +263,8 @@ class ImportExportViewModel @Inject constructor(
             is NotABitwardenExportException -> textOf(R.string.bitwarden_error_not_export)
             else -> textOf(R.string.import_error, e.message.toString())
         }
+
+    private suspend fun toast(text: Text) = eventBus.send(AppEvent.ShowToast(text))
 
     private suspend fun readFile(uri: Uri): ByteArray? =
         runSuspendCatching { pickedFiles.read(uri) }
@@ -235,6 +287,8 @@ data class ImportExportState(
     /** What the open password dialog asks for, if one is open. */
     val passwordDialog: FilePassword? = null,
     val isImporting: Boolean = false,
+    /** What the CSV import just done brought in, while the user decides whether to delete the file. */
+    val csvImported: CsvImportResult? = null,
 )
 
 /** What a file password is for: a new backup's, an old backup's, or a Bitwarden export's. */

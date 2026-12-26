@@ -160,6 +160,17 @@
     <string name="bitwarden_import_success_skipped">Импортировано записей из Bitwarden: %1$d, пропущено: %2$d</string>
     <string name="bitwarden_error_not_export">Этот файл не экспорт Bitwarden в формате JSON</string>
     <string name="bitwarden_error_account_restricted">Этот экспорт откроет только Bitwarden. Экспортируйте заново в JSON с паролем.</string>
+    <string name="csv_import">Импорт из CSV-файла</string>
+    <string name="csv_import_summary">Из Google Менеджера паролей, браузера, LastPass, KeePassXC и других</string>
+    <string name="csv_imported_title">Импорт из CSV</string>
+    <string name="csv_imported_counts">Добавлено записей: %1$d. Уже были в приложении: %2$d.</string>
+    <string name="csv_imported_skipped">Пропущено строк неподдерживаемых типов: %1$d.</string>
+    <string name="csv_delete_hint">В файле ваши пароли не зашифрованы. Удалить его?</string>
+    <string name="csv_keep_file">Оставить</string>
+    <string name="csv_delete_file">Удалить</string>
+    <string name="csv_file_deleted">Файл удалён</string>
+    <string name="csv_delete_failed">Не удалось удалить файл. Удалите его в файловом менеджере.</string>
+    <string name="csv_error_not_passwords">В файле нет колонки с паролями: это не экспорт паролей</string>
     <string name="backup_password_title">Пароль резервной копии</string>
     <string name="backup_password_message">Введите пароль для шифрования/расшифровки резервной копии. Он понадобится для восстановления данных.</string>
     <string name="password_requirement_min_length">Не менее 8 символов</string>

@@ -163,6 +163,17 @@
     <string name="bitwarden_import_success_skipped">Records imported from Bitwarden: %1$d, skipped: %2$d</string>
     <string name="bitwarden_error_not_export">This file is not a Bitwarden JSON export</string>
     <string name="bitwarden_error_account_restricted">Only Bitwarden can open this export. Export again as password-protected JSON.</string>
+    <string name="csv_import">Import from CSV file</string>
+    <string name="csv_import_summary">From Google Password Manager, a browser, LastPass, KeePassXC and others</string>
+    <string name="csv_imported_title">Imported from CSV</string>
+    <string name="csv_imported_counts">Records added: %1$d. Already in the app: %2$d.</string>
+    <string name="csv_imported_skipped">Rows of types the app does not have, skipped: %1$d.</string>
+    <string name="csv_delete_hint">The file holds your passwords unencrypted. Delete it?</string>
+    <string name="csv_keep_file">Keep</string>
+    <string name="csv_delete_file">Delete</string>
+    <string name="csv_file_deleted">File deleted</string>
+    <string name="csv_delete_failed">Couldn\'t delete the file. Delete it in a file manager.</string>
+    <string name="csv_error_not_passwords">This file has no password column: it is not a password export</string>
     <string name="backup_password_title">Backup Password</string>
     <string name="backup_password_message">Enter a password to encrypt/decrypt your backup. You will need this password to restore data.</string>
     <string name="password_requirement_min_length">At least 8 characters</string>
